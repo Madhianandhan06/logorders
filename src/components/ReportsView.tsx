@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CalendarDays, Download, FileText, Info } from 'lucide-react'
 import type { AppSettings, GarlandOrder } from '../types'
 import { getLocalMonthKey, monthLabel } from '../lib/format'
@@ -9,7 +9,7 @@ type Props = { orders: GarlandOrder[]; settings: AppSettings }
 export default function ReportsView({ orders, settings }: Props) {
   const [month, setMonth] = useState(() => getLocalMonthKey(new Date()))
   const [generated, setGenerated] = useState(false)
-  const reportData = getMonthlyReportData(orders, month)
+  const reportData = useMemo(() => getMonthlyReportData(orders, month), [orders, month])
 
   const generate = async () => {
     const { downloadMonthlyReport } = await import('../lib/reports')

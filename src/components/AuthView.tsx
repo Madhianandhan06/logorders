@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { Flower2, LockKeyhole, Mail } from 'lucide-react'
+import type { AppTheme } from '../types'
+import BackgroundDecorations from './BackgroundDecorations'
 
 type Props = {
+  theme: AppTheme
+  animationsEnabled: boolean
   busy: boolean
   notice: string
   onGoogleSignIn: () => Promise<void>
@@ -9,7 +13,7 @@ type Props = {
   onSignUp: (email: string, password: string) => Promise<void>
 }
 
-export default function AuthView({ busy, notice, onGoogleSignIn, onSignIn, onSignUp }: Props) {
+export default function AuthView({ theme, animationsEnabled, busy, notice, onGoogleSignIn, onSignIn, onSignUp }: Props) {
   const [signup, setSignup] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,12 +24,13 @@ export default function AuthView({ busy, notice, onGoogleSignIn, onSignIn, onSig
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page app-shell" data-theme={theme} data-animations={animationsEnabled ? 'on' : 'off'}>
+      <BackgroundDecorations theme={theme} />
       <section className="auth-card">
         <div className="brand-mark brand-mark--large"><Flower2 size={26} /></div>
         <p className="eyebrow">GARLAND ORDERS</p>
         <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
-        <p className="auth-intro">Sign in to securely manage your showroom orders.</p>
+        <p className="auth-intro">Sign in to securely manage your client orders.</p>
         <button type="button" className="google-signin" onClick={() => void onGoogleSignIn()} disabled={busy}>
           <span className="google-mark" aria-hidden="true">G</span>
           {busy ? 'Connecting…' : 'Continue with Google'}

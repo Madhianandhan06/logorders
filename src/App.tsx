@@ -1,17 +1,16 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CalendarDays, Check, ChevronLeft, Flower2, LayoutDashboard, LogOut, Menu, Plus, Settings, ShieldCheck, Users, X } from 'lucide-react'
+import { AlertCircle, CalendarDays, Check, ChevronLeft, Flower2, LayoutDashboard, LogOut, Menu, Palette, Settings, ShieldCheck, Sparkles, X } from 'lucide-react'
 import AdminView from './components/AdminView'
+import BackgroundDecorations from './components/BackgroundDecorations'
 import AuthView from './components/AuthView'
-import CustomersView from './components/CustomersView'
 import DashboardView from './components/DashboardView'
-import OrderComposer from './components/OrderComposer'
 import OrderHistoryView from './components/OrderHistoryView'
 import ReportsView from './components/ReportsView'
 import SettingsView from './components/SettingsView'
 import { ApiError, apiRequest } from './lib/api'
-import type { AdminAccount, AppSettings, Customer, Employee, GarlandOrder, Page, UserRole } from './types'
+import type { AdminAccount, AppSettings, AppTheme, Customer, Employee, GarlandOrder, Page, UserRole } from './types'
 
 const defaultSettings = (userId: string): AppSettings => ({
   user_id: userId,
@@ -23,14 +22,34 @@ const defaultSettings = (userId: string): AppSettings => ({
 
 type SessionUser = { id: string; email: string; role: UserRole }
 
+const themeOptions = [
+  { id: 'charcoal', label: 'Charcoal + Teal' },
+  { id: 'arctic', label: 'Arctic Blue' },
+  { id: 'ocean', label: 'Ocean Mist' },
+  { id: 'forest', label: 'Forest Mint' },
+  { id: 'violet', label: 'Violet Cloud' },
+  { id: 'sunset', label: 'Sunset Coral' },
+  { id: 'rose', label: 'Rose Quartz' },
+  { id: 'amber', label: 'Amber Dusk' },
+  { id: 'midnight', label: 'Midnight Indigo' },
+  { id: 'lime', label: 'Slate + Lime' },
+] as const satisfies readonly { id: AppTheme; label: string }[]
+
+const animationsStorageKey = 'log-orders-animations'
+
 const navItems: { page: Page; icon: typeof LayoutDashboard; label: string }[] = [
   { page: 'Dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { page: 'Record Order', icon: Plus, label: 'Record order' },
-  { page: 'Customers', icon: Users, label: 'Customers' },
   { page: 'Order History', icon: CalendarDays, label: 'Order history' },
   { page: 'Monthly Reports', icon: CalendarDays, label: 'Monthly reports' },
   { page: 'Settings', icon: Settings, label: 'Settings' },
 ]
+
+const topbarDateFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+})
 
 export default function App({ initialAuthError }: { initialAuthError?: string }) {
   const [user, setUser] = useState<SessionUser | null>(null)
@@ -46,7 +65,7 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
   const [loading, setLoading] = useState(false)
   const [dataError, setDataError] = useState('')
   const [page, setPage] = useState<Page>('Dashboard')
-  const [pageLoadDate] = useState(() => new Date())
+  const [todayLabel] = useState(() => topbarDateFormatter.format(new Date()))
   const [customers, setCustomers] = useState<Customer[]>([])
   const [employees, setEmployees] = useState<Employee[]>([])
   const [orders, setOrders] = useState<GarlandOrder[]>([])
@@ -55,11 +74,33 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
   const [savingSettings, setSavingSettings] = useState(false)
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [theme, setTheme] = useState<AppTheme>('charcoal')
+  const [animationsEnabled, setAnimationsEnabled] = useState(true)
   const submittingRef = useRef(false)
   const notify = useCallback((type: 'success' | 'error', message: string) => {
     setToast({ type, message })
     window.setTimeout(() => setToast((current) => current?.message === message ? null : current), 4500)
   }, [])
+
+  useEffect(() => {
+    let frame = 0
+    try {
+      const savedTheme = window.localStorage.getItem('log-orders-theme')
+      const savedAnimations = window.localStorage.getItem(animationsStorageKey)
+      const savedThemeOption = themeOptions.find((option) => option.id === savedTheme)
+      const restoredTheme = savedThemeOption?.id
+        ?? (savedTheme === 'dark' ? 'charcoal' : savedTheme === 'light' ? 'arctic' : null)
+      if (restoredTheme || savedAnimations === 'off') {
+        frame = window.requestAnimationFrame(() => {
+          if (restoredTheme) setTheme(restoredTheme)
+          if (savedAnimations === 'off') setAnimationsEnabled(false)
+        })
+      }
+    } catch {
+      frame = window.requestAnimationFrame(() => notify('error', 'Could not load your saved theme preference.'))
+    }
+    return () => window.cancelAnimationFrame(frame)
+  }, [notify])
 
   useEffect(() => {
     let active = true
@@ -186,37 +227,11 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
         body: JSON.stringify({ name: name.trim() }),
       })
       setCustomers((current) => [...current, customer].sort((a, b) => a.name.localeCompare(b.name)))
-      notify('success', `${customer.name} added to your showrooms.`)
+      notify('success', `${customer.name} added to your clients.`)
       return customer
     } catch (error) {
-      withDataError(error, 'Could not add showroom.')
+      withDataError(error, 'Could not add client.')
       return null
-    }
-  }
-
-  const renameCustomer = async (customerId: string, name: string): Promise<boolean> => {
-    try {
-      await apiRequest<{ success: boolean }>(withDataOwner(`/api/customers/${customerId}`), {
-        method: 'PATCH',
-        body: JSON.stringify({ name: name.trim() }),
-      })
-      await refresh()
-      notify('success', 'Showroom name updated.')
-      return true
-    } catch (error) {
-      return withDataError(error, 'Could not update showroom.')
-    }
-  }
-
-  const deleteCustomer = async (customer: Customer): Promise<boolean> => {
-    try {
-      await apiRequest<{ success: boolean }>(withDataOwner(`/api/customers/${customer.id}`), { method: 'DELETE' })
-      setCustomers((current) => current.filter((item) => item.id !== customer.id))
-      setEmployees((current) => current.filter((item) => item.customer_id !== customer.id))
-      notify('success', `${customer.name} deleted.`)
-      return true
-    } catch (error) {
-      return withDataError(error, 'Could not delete showroom.')
     }
   }
 
@@ -228,22 +243,11 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
         body: JSON.stringify({ name: name.trim() }),
       })
       setEmployees((current) => [...current, employee].sort((a, b) => a.name.localeCompare(b.name)))
-      notify('success', `${employee.name} saved for this showroom.`)
+      notify('success', `${employee.name} saved for this client.`)
       return employee
     } catch (error) {
       withDataError(error, 'Could not save employee name.')
       return null
-    }
-  }
-
-  const deleteEmployee = async (employee: Employee): Promise<boolean> => {
-    try {
-      await apiRequest<{ success: boolean }>(withDataOwner(`/api/employees/${employee.id}`), { method: 'DELETE' })
-      setEmployees((current) => current.filter((item) => item.id !== employee.id))
-      notify('success', `${employee.name} removed from suggestions.`)
-      return true
-    } catch (error) {
-      return withDataError(error, 'Could not remove employee.')
     }
   }
 
@@ -394,34 +398,61 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
     setMobileNavOpen(false)
   }
 
-  const customerActions = {
-    customers,
-    employees,
-    onCreateCustomer: createCustomer,
-    onRenameCustomer: renameCustomer,
-    onDeleteCustomer: deleteCustomer,
-    onAddEmployee: addEmployee,
-    onDeleteEmployee: deleteEmployee,
+  const changeTheme = (value: string) => {
+    const option = themeOptions.find((item) => item.id === value)
+    if (!option) {
+      notify('error', 'That color theme is not available.')
+      return
+    }
+    setTheme(option.id)
+    try {
+      window.localStorage.setItem('log-orders-theme', option.id)
+    } catch {
+      notify('error', 'Could not save your theme preference.')
+    }
   }
 
-  if (authLoading) return <main className="auth-page"><div className="loading-screen"><Flower2 size={24} /><span>Loading your account…</span></div></main>
-  if (!user) return <AuthView busy={authBusy} notice={authNotice} onGoogleSignIn={signInWithGoogle} onSignIn={signIn} onSignUp={signUp} />
-
-  const orderComposerProps = {
-    customers,
-    employees,
-    submitting,
-    onCreateCustomer: createCustomer,
-    onAddEmployee: addEmployee,
-    onCreateOrder: createOrder,
+  const toggleBackgroundAnimations = () => {
+    const enabled = !animationsEnabled
+    setAnimationsEnabled(enabled)
+    try {
+      window.localStorage.setItem(animationsStorageKey, enabled ? 'on' : 'off')
+    } catch {
+      notify('error', 'Could not save your animation preference.')
+    }
   }
+
+  if (authLoading) {
+    return (
+      <main className="auth-page app-shell" data-theme={theme} data-animations={animationsEnabled ? 'on' : 'off'}>
+        <BackgroundDecorations theme={theme} />
+        <div className="loading-screen" role="status" aria-live="polite">
+          <div className="loading-card">
+            <div className="loading-mark" aria-hidden="true">
+              <span className="loading-orbit loading-orbit--outer" />
+              <span className="loading-orbit loading-orbit--inner" />
+              <Flower2 size={25} />
+            </div>
+            <div className="loading-copy">
+              <strong>Preparing your workspace</strong>
+              <span>Securely connecting your account</span>
+            </div>
+            <div className="loading-dots" aria-hidden="true"><span /><span /><span /></div>
+          </div>
+        </div>
+      </main>
+    )
+  }
+  if (!user) return <AuthView theme={theme} animationsEnabled={animationsEnabled} busy={authBusy} notice={authNotice} onGoogleSignIn={signInWithGoogle} onSignIn={signIn} onSignUp={signUp} />
+
   const visibleNavItems = user.role === 'admin'
     ? [...navItems, { page: 'Admin' as const, icon: ShieldCheck, label: 'Admin' }]
     : navItems
   const activeAccount = activeAccountId ? adminAccounts.find((account) => account.id === activeAccountId) : null
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme} data-animations={animationsEnabled ? 'on' : 'off'}>
+      <BackgroundDecorations theme={theme} />
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar--open' : ''}`}>
         <div className="sidebar-brand">
           <div className="brand-mark"><Flower2 size={20} /></div>
@@ -433,7 +464,6 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
           {visibleNavItems.map(({ page: target, icon: Icon, label }) => (
             <button key={target} className={`nav-item ${page === target ? 'nav-item--active' : ''}`} onClick={() => navigate(target)}>
               <Icon size={18} strokeWidth={page === target ? 2.2 : 1.8} /><span>{label}</span>
-              {target === 'Record Order' && <span className="nav-shortcut">+</span>}
             </button>
           ))}
         </nav>
@@ -448,8 +478,24 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button><span className="breadcrumb-root">Workspace</span><ChevronLeft className="breadcrumb-chevron" size={14} /><span>{page}</span></div>
           <div className="topbar-right">
-            {loading && <span className="sync-status"><span className="loading-dot" /> Syncing</span>}
-            <span className="today-label">{new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).format(pageLoadDate)}</span>
+            {loading && <span className="sync-status" role="status"><span className="sync-spinner" aria-hidden="true" /> Syncing workspace</span>}
+            <span className="today-label">{todayLabel}</span>
+            <label className="theme-picker">
+              <Palette size={16} aria-hidden="true" />
+              <select className="theme-select" value={theme} onChange={(event) => changeTheme(event.target.value)} aria-label="Color theme">
+                {themeOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+              </select>
+            </label>
+            <button
+              className="icon-button animation-toggle"
+              type="button"
+              aria-label={animationsEnabled ? 'Turn off background animations' : 'Turn on background animations'}
+              aria-pressed={animationsEnabled}
+              title={animationsEnabled ? 'Turn off background animations' : 'Turn on background animations'}
+              onClick={toggleBackgroundAnimations}
+            >
+              <Sparkles size={16} aria-hidden="true" />
+            </button>
             <div className="topbar-avatar">{user.email.slice(0, 1).toUpperCase()}</div>
           </div>
         </header>
@@ -464,8 +510,6 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
             <div className="error-banner"><AlertCircle size={17} /><span>{dataError}</span><button className="button button-small button-secondary" onClick={() => void refresh()}>Retry</button><button className="icon-button" aria-label="Dismiss error" onClick={() => setDataError('')}><X size={16} /></button></div>
           )}
           {page === 'Dashboard' && <DashboardView customers={customers} employees={employees} orders={orders} submitting={submitting} onCreateCustomer={createCustomer} onAddEmployee={addEmployee} onCreateOrder={createOrder} onNavigate={navigate} />}
-          {page === 'Record Order' && <section className="page-section"><div className="page-heading"><div><p className="eyebrow">QUICK ENTRY</p><h1>Record an order</h1><p className="page-description">Log the showroom call now. Date and time are captured automatically.</p></div></div><div className="standalone-composer"><OrderComposer {...orderComposerProps} /></div></section>}
-          {page === 'Customers' && <CustomersView {...customerActions} />}
           {page === 'Order History' && <OrderHistoryView customers={customers} orders={orders} onUpdateOrder={updateOrder} onDeleteOrder={deleteOrder} />}
           {page === 'Monthly Reports' && <ReportsView orders={orders} settings={settings} />}
           {page === 'Settings' && <SettingsView key={settings.id ?? settings.user_id} settings={settings} saving={savingSettings} onSave={saveSettings} />}

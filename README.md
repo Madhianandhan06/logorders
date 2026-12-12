@@ -54,7 +54,7 @@ Use HTTPS in production so session cookies are Secure.
 - Per-account customer, employee, order and settings data.
 - Email/password accounts and optional Google OAuth.
 - User/admin roles with admin account management and cross-account workspaces.
-- Showroom and showroom-employee management with duplicate prevention and autocomplete.
+- Client and contact management with duplicate prevention and name suggestions.
 - Searchable, filterable and correctable order history.
 - Month-scoped PDF summaries and detailed registers.
 - Per-account business/report settings.

@@ -400,7 +400,7 @@ async function handleData(
   if (path.length === 1 && path[0] === 'customers' && method === 'POST') {
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
-    const name = requiredString(body.name, 'Showroom name', 160)
+    const name = requiredString(body.name, 'Client name', 160)
     const customer: CustomerDocument = {
       _id: new ObjectId(),
       ownerId,
@@ -412,7 +412,7 @@ async function handleData(
     try {
       await customers.insertOne(customer)
     } catch (error) {
-      if (isDuplicateKey(error)) return jsonError('A showroom with that name already exists.', 409)
+      if (isDuplicateKey(error)) return jsonError('A client with that name already exists.', 409)
       throw error
     }
     return NextResponse.json({ customer: customerDto(customer) }, { status: 201 })
@@ -423,16 +423,16 @@ async function handleData(
     if (!id) return jsonError('Invalid record ID.', 400)
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
-    const name = requiredString(body.name, 'Showroom name', 160)
+    const name = requiredString(body.name, 'Client name', 160)
     try {
       const result = await customers.updateOne(
         { _id: id, ownerId },
         { $set: { name, normalizedName: name.toLocaleLowerCase() } },
       )
-      if (!result.matchedCount) return jsonError('Showroom not found.', 404)
+      if (!result.matchedCount) return jsonError('Client not found.', 404)
       return NextResponse.json({ success: true })
     } catch (error) {
-      if (isDuplicateKey(error)) return jsonError('A showroom with that name already exists.', 409)
+      if (isDuplicateKey(error)) return jsonError('A client with that name already exists.', 409)
       throw error
     }
   }
@@ -442,8 +442,8 @@ async function handleData(
     if (!id) return jsonError('Invalid record ID.', 400)
     const result = await customers.deleteOne({ _id: id, ownerId, orderCount: 0 })
     if (!result.deletedCount) {
-      if (!await customers.findOne({ _id: id, ownerId })) return jsonError('Showroom not found.', 404)
-      return jsonError('This showroom has order history and cannot be deleted. Its records are preserved.', 409)
+      if (!await customers.findOne({ _id: id, ownerId })) return jsonError('Client not found.', 404)
+      return jsonError('This client has order history and cannot be deleted. Its records are preserved.', 409)
     }
     await employees.deleteMany({ ownerId, customer_id: id })
     return NextResponse.json({ success: true })
@@ -455,7 +455,7 @@ async function handleData(
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
     const name = requiredString(body.name, 'Employee name', 160)
-    if (!await customers.findOne({ _id: customerId, ownerId })) return jsonError('Showroom not found.', 404)
+    if (!await customers.findOne({ _id: customerId, ownerId })) return jsonError('Client not found.', 404)
     const employee: EmployeeDocument = {
       _id: new ObjectId(),
       ownerId,
@@ -467,7 +467,7 @@ async function handleData(
     try {
       await employees.insertOne(employee)
     } catch (error) {
-      if (isDuplicateKey(error)) return jsonError('That employee name is already saved for this showroom.', 409)
+      if (isDuplicateKey(error)) return jsonError('That contact name is already saved for this client.', 409)
       throw error
     }
     return NextResponse.json({ employee: employeeDto(employee) }, { status: 201 })
@@ -485,7 +485,7 @@ async function handleData(
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
     const customerId = typeof body.customer_id === 'string' ? idFrom(body.customer_id) : null
-    if (!customerId) return jsonError('Choose a valid showroom.', 400)
+    if (!customerId) return jsonError('Choose a valid client.', 400)
     const employeeName = typeof body.employee_name === 'string' ? body.employee_name.trim() : ''
     const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
     const quantity = body.quantity
@@ -499,7 +499,7 @@ async function handleData(
       { $inc: { orderCount: 1 } },
       { returnDocument: 'before' },
     )
-    if (!customer) return jsonError('Showroom not found.', 404)
+    if (!customer) return jsonError('Client not found.', 404)
     const order: OrderDocument = {
       _id: new ObjectId(),
       ownerId,
@@ -525,7 +525,7 @@ async function handleData(
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
     const customerId = typeof body.customer_id === 'string' ? idFrom(body.customer_id) : null
-    if (!customerId) return jsonError('Choose a valid showroom.', 400)
+    if (!customerId) return jsonError('Choose a valid client.', 400)
     const quantity = body.quantity
     if (quantity !== null && (!Number.isInteger(quantity) || Number(quantity) < 1)) {
       return jsonError('Quantity must be a whole number greater than zero.', 400)
@@ -544,7 +544,7 @@ async function handleData(
           { returnDocument: 'before' },
         )
       : await customers.findOne({ _id: customerId, ownerId })
-    if (!customer) return jsonError('Showroom not found.', 404)
+    if (!customer) return jsonError('Client not found.', 404)
     let result
     try {
       result = await orders.updateOne(

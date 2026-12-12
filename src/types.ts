@@ -43,4 +43,5 @@ export type AdminAccount = {
   created_at: string
 }
 
-export type Page = 'Dashboard' | 'Record Order' | 'Customers' | 'Order History' | 'Monthly Reports' | 'Settings' | 'Admin'
+export type Page = 'Dashboard' | 'Order History' | 'Monthly Reports' | 'Settings' | 'Admin'
+export type AppTheme = 'charcoal' | 'arctic' | 'ocean' | 'forest' | 'violet' | 'sunset' | 'rose' | 'amber' | 'midnight' | 'lime'

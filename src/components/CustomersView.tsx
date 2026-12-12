@@ -25,21 +25,25 @@ export default function CustomersView(props: Props) {
     () => props.customers.filter((customer) => customer.name.toLowerCase().includes(query.trim().toLowerCase())),
     [props.customers, query],
   )
+  const existingClient = props.customers.find(
+    (customer) => customer.name.trim().toLocaleLowerCase() === newName.trim().toLocaleLowerCase(),
+  )
 
   const createCustomer = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!newName.trim() || existingClient) return
     setSaving(true)
     try {
       const customer = await props.onCreateCustomer(newName.trim())
       if (!customer) return
+      setNewName('')
+      setEmployeeNames('')
+      setAdding(false)
       const names = employeeNames.split(',').map((name) => name.trim()).filter(Boolean)
       for (const name of names) {
         const employee = await props.onAddEmployee(customer.id, name)
         if (!employee) return
       }
-      setNewName('')
-      setEmployeeNames('')
-      setAdding(false)
     } finally {
       setSaving(false)
     }
@@ -57,9 +61,9 @@ export default function CustomersView(props: Props) {
     <section className="page-section">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">CUSTOMER DIRECTORY</p>
-          <h1>Showrooms & employees</h1>
-          <p className="page-description">Manage your showroom contacts and the employees who place orders.</p>
+          <p className="eyebrow">CLIENT DIRECTORY</p>
+          <h1>Clients & contacts</h1>
+          <p className="page-description">Manage your clients and the people who place orders for them.</p>
         </div>
         <button className="button button-primary" onClick={() => setAdding((value) => !value)}>
           {adding ? <X size={17} /> : <Plus size={17} />} {adding ? 'Cancel' : 'Add client'}
@@ -68,19 +72,25 @@ export default function CustomersView(props: Props) {
 
       {adding && (
         <form className="panel add-customer-form" onSubmit={createCustomer}>
-          <h2>Add a showroom</h2>
+          <h2>Add a client</h2>
           <div className="form-grid form-grid--customer">
             <div className="field-group">
-              <label htmlFor="new-customer">Showroom name <span className="required">*</span></label>
-              <input id="new-customer" className="text-input" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="e.g. Sunrise Motors" maxLength={160} required />
+              <label htmlFor="new-customer">Client name <span className="required">*</span></label>
+              <input id="new-customer" className="text-input" list="client-name-suggestions" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Start typing a client name..." maxLength={160} required />
+              <datalist id="client-name-suggestions">
+                {props.customers.map((customer) => <option key={customer.id} value={customer.name} />)}
+              </datalist>
+              <span className="field-hint">
+                {existingClient ? 'This client is already saved.' : 'Existing client names will be suggested as you type.'}
+              </span>
             </div>
             <div className="field-group">
-              <label htmlFor="new-employees">Employee names <span className="optional">Optional</span></label>
+              <label htmlFor="new-employees">Contact names <span className="optional">Optional</span></label>
               <input id="new-employees" className="text-input" value={employeeNames} onChange={(event) => setEmployeeNames(event.target.value)} placeholder="Separate names with commas" />
-              <span className="field-hint">You can also add more employees after creating the showroom.</span>
+              <span className="field-hint">You can also add more contacts after creating the client.</span>
             </div>
           </div>
-          <button type="submit" className="button button-primary" disabled={saving || !newName.trim()}>
+          <button type="submit" className="button button-primary" disabled={saving || !newName.trim() || Boolean(existingClient)}>
             <Check size={16} /> {saving ? 'Saving…' : 'Save client'}
           </button>
         </form>
@@ -89,16 +99,16 @@ export default function CustomersView(props: Props) {
       <div className="toolbar">
         <div className="search-field">
           <Search size={17} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search showrooms..." aria-label="Search showrooms" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search clients..." aria-label="Search clients" />
         </div>
-        <span className="muted-copy">{props.customers.length} {props.customers.length === 1 ? 'showroom' : 'showrooms'}</span>
+        <span className="muted-copy">{props.customers.length} {props.customers.length === 1 ? 'client' : 'clients'}</span>
       </div>
 
       {matches.length === 0 ? (
         <div className="empty-state panel">
           <div className="empty-icon"><Users size={22} /></div>
-          <h3>{query ? 'No matching showrooms' : 'No clients added yet'}</h3>
-          <p>{query ? 'Try another showroom name.' : 'Add your first showroom to start recording garland orders.'}</p>
+          <h3>{query ? 'No matching clients' : 'No clients added yet'}</h3>
+          <p>{query ? 'Try another client name.' : 'Add your first client to start recording orders.'}</p>
           {!query && <button className="button button-secondary" onClick={() => setAdding(true)}><Plus size={16} /> Add client</button>}
         </div>
       ) : (
@@ -120,7 +130,7 @@ export default function CustomersView(props: Props) {
                         }}
                       >
                         <input className="text-input" value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={160} autoFocus required />
-                        <button className="icon-button icon-button--green" aria-label="Save showroom name"><Check size={16} /></button>
+                        <button className="icon-button icon-button--green" aria-label="Save client name"><Check size={16} /></button>
                         <button type="button" className="icon-button" aria-label="Cancel edit" onClick={() => setEditId(null)}><X size={16} /></button>
                       </form>
                     ) : (
@@ -132,9 +142,9 @@ export default function CustomersView(props: Props) {
                   </div>
                   {!editing && (
                     <div className="card-actions">
-                      <button className="icon-button" title="Edit showroom name" aria-label={`Edit ${customer.name}`} onClick={() => { setEditId(customer.id); setEditName(customer.name) }}>✎</button>
-                      <button className="icon-button icon-button--danger" title="Delete showroom" aria-label={`Delete ${customer.name}`} onClick={() => {
-                        if (window.confirm(`Delete “${customer.name}”? This cannot be undone. Showrooms with order history cannot be deleted.`)) void props.onDeleteCustomer(customer)
+                      <button className="icon-button" title="Edit client name" aria-label={`Edit ${customer.name}`} onClick={() => { setEditId(customer.id); setEditName(customer.name) }}>✎</button>
+                      <button className="icon-button icon-button--danger" title="Delete client" aria-label={`Delete ${customer.name}`} onClick={() => {
+                        if (window.confirm(`Delete “${customer.name}”? This cannot be undone. Clients with order history cannot be deleted.`)) void props.onDeleteCustomer(customer)
                       }}><Trash2 size={15} /></button>
                     </div>
                   )}

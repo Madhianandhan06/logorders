@@ -50,7 +50,7 @@ export function downloadMonthlyReport(
 
   const summary = [
     `Total orders: ${monthOrders.length}`,
-    `Unique customers: ${uniqueCustomers}`,
+    `Unique clients: ${uniqueCustomers}`,
     ...(hasQuantity ? [`Total quantity: ${quantityTotal}`] : []),
   ]
   doc.setFont('helvetica', 'bold')
@@ -60,10 +60,10 @@ export function downloadMonthlyReport(
   cursorY += summaryLines.length * 4.5 + 6
 
   doc.setFontSize(11)
-  doc.text('Customer-wise summary', margin, cursorY)
+  doc.text('Client-wise summary', margin, cursorY)
   autoTable(doc, {
     startY: cursorY + 3,
-    head: [['S.No', 'Customer Name', 'Number of Orders']],
+    head: [['S.No', 'Client Name', 'Number of Orders']],
     body: customerSummary.map(([name, count], index) => [String(index + 1), name, String(count)]),
     margin: { left: margin, right: margin },
     styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
@@ -83,7 +83,7 @@ export function downloadMonthlyReport(
   doc.text('Detailed order register', margin, cursorY)
   autoTable(doc, {
     startY: cursorY + 3,
-    head: [['S.No', 'Date', 'Time', 'Customer Name', 'Quantity']],
+    head: [['S.No', 'Date', 'Time', 'Client Name', 'Quantity']],
     body: monthOrders.map((order, index) => [
       String(index + 1),
       formatDate(order.created_at),

@@ -100,18 +100,18 @@ export default function OrderComposer({
         <div className="composer-icon"><Flower2 size={21} /></div>
         <div>
           <h2>Record an order</h2>
-          <p>Log a showroom request in a few seconds.</p>
+          <p>Log a client request in a few seconds.</p>
         </div>
       </div>
 
       <div className="field-group">
-        <label htmlFor="order-customer">Showroom <span className="required">*</span></label>
+        <label htmlFor="order-customer">Client <span className="required">*</span></label>
         {selectedCustomer ? (
           <div className="selected-customer">
             <div className="selected-customer__avatar">{selectedCustomer.name.slice(0, 1).toUpperCase()}</div>
             <span>{selectedCustomer.name}</span>
             <span className="selected-badge"><Check size={13} /> Selected</span>
-            <button type="button" className="icon-button" aria-label="Change showroom" onClick={clearCustomer}>
+            <button type="button" className="icon-button" aria-label="Change client" onClick={clearCustomer}>
               <X size={16} />
             </button>
           </div>
@@ -121,7 +121,7 @@ export default function OrderComposer({
             <input
               id="order-customer"
               autoComplete="off"
-              placeholder="Search or select a showroom..."
+              placeholder="Search or select a client..."
               value={customerQuery}
               onFocus={() => setCustomersOpen(true)}
               onChange={(event) => {
@@ -136,7 +136,7 @@ export default function OrderComposer({
               }}
               required={!selectedCustomer}
             />
-            <button type="button" className="input-chevron" onClick={() => setCustomersOpen((open) => !open)} aria-label="Show showrooms">
+            <button type="button" className="input-chevron" onClick={() => setCustomersOpen((open) => !open)} aria-label="Show clients">
               <ChevronDown size={17} />
             </button>
             {customersOpen && (
@@ -149,10 +149,10 @@ export default function OrderComposer({
                 ))}
                 {customerQuery.trim() && !customers.some((customer) => customer.name.toLocaleLowerCase() === customerQuery.trim().toLocaleLowerCase()) && (
                   <button type="button" className="suggestion-add" onClick={createCustomer} disabled={savingCustomer}>
-                    <Plus size={16} /> {savingCustomer ? 'Adding showroom…' : `Add “${customerQuery.trim()}”`}
+                    <Plus size={16} /> {savingCustomer ? 'Adding client…' : `Add “${customerQuery.trim()}”`}
                   </button>
                 )}
-                {customerMatches.length === 0 && !customerQuery.trim() && <p className="suggestion-empty">No showrooms saved yet.</p>}
+                {customerMatches.length === 0 && !customerQuery.trim() && <p className="suggestion-empty">No clients saved yet.</p>}
               </div>
             )}
           </div>
@@ -161,13 +161,13 @@ export default function OrderComposer({
 
       {selectedCustomer && (
         <div className="field-group">
-          <label htmlFor="order-employee">Showroom employee <span className="optional">Optional</span></label>
+          <label htmlFor="order-employee">Client contact <span className="optional">Optional</span></label>
           <div className="autocomplete">
             <UserRound size={17} className="input-icon" />
             <input
               id="order-employee"
               autoComplete="off"
-              placeholder="Search showroom employee names..."
+              placeholder="Search contact names..."
               value={employeeQuery || selectedEmployee}
               onFocus={() => setEmployeesOpen(true)}
               onChange={(event) => {
@@ -202,7 +202,7 @@ export default function OrderComposer({
                   </button>
                 )}
                 {employeeMatches.length === 0 && !employeeQuery.trim() && (
-                  <p className="suggestion-empty">No employees saved for this showroom. Add names in Customers.</p>
+                  <p className="suggestion-empty">No contacts saved for this client. Add names in Clients.</p>
                 )}
               </div>
             )}

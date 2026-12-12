@@ -4,6 +4,8 @@ import type { Customer, GarlandOrder } from '../types'
 import { formatDate, formatTime, getLocalDateKey, getLocalMonthKey } from '../lib/format'
 
 type EditableOrder = Pick<GarlandOrder, 'customer_id' | 'customer_name' | 'employee_name' | 'quantity' | 'notes'>
+const pageSize = 50
+
 type Props = {
   customers: Customer[]
   orders: GarlandOrder[]
@@ -17,6 +19,7 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
   const [month, setMonth] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [newestFirst, setNewestFirst] = useState(true)
+  const [page, setPage] = useState(0)
   const [selected, setSelected] = useState<GarlandOrder | null>(null)
   const [editing, setEditing] = useState(false)
   const [customerDraft, setCustomerDraft] = useState('')
@@ -25,13 +28,19 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
   const [notesDraft, setNotesDraft] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const filtered = useMemo(() => orders
-    .filter((order) => !query.trim() || order.customer_name.toLowerCase().includes(query.trim().toLowerCase()))
-    .filter((order) => !date || getLocalDateKey(order.created_at) === date)
-    .filter((order) => !month || getLocalMonthKey(order.created_at) === month)
-    .filter((order) => !customerId || order.customer_id === customerId)
-    .sort((a, b) => newestFirst ? b.created_at.localeCompare(a.created_at) : a.created_at.localeCompare(b.created_at)),
-  [orders, query, date, month, customerId, newestFirst])
+  const filtered = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase()
+    return orders.filter((order) => {
+      if (normalizedQuery && !order.customer_name.toLocaleLowerCase().includes(normalizedQuery)) return false
+      if (date && getLocalDateKey(order.created_at) !== date) return false
+      if (month && getLocalMonthKey(order.created_at) !== month) return false
+      if (customerId && order.customer_id !== customerId) return false
+      return true
+    }).sort((a, b) => newestFirst ? b.created_at.localeCompare(a.created_at) : a.created_at.localeCompare(b.created_at))
+  }, [orders, query, date, month, customerId, newestFirst])
+  const pageCount = Math.ceil(filtered.length / pageSize)
+  const visiblePage = Math.min(page, Math.max(pageCount - 1, 0))
+  const visibleOrders = filtered.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize)
 
   const startEditing = () => {
     if (!selected) return
@@ -76,6 +85,7 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
     setDate('')
     setMonth('')
     setCustomerId('')
+    setPage(0)
   }
   const hasFilters = Boolean(query || date || month || customerId)
 
@@ -89,22 +99,22 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
       <div className="panel filters-panel">
         <div className="search-field history-search">
           <Search size={17} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search customer name..." aria-label="Search order history by customer" />
+          <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0) }} placeholder="Search client name..." aria-label="Search order history by client" />
         </div>
         <div className="filter-field">
           <CalendarDays size={16} />
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Filter by date" />
+          <input type="date" value={date} onChange={(event) => { setDate(event.target.value); setPage(0) }} aria-label="Filter by date" />
         </div>
         <div className="filter-field">
           <CalendarDays size={16} />
-          <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} aria-label="Filter by month" />
+          <input type="month" value={month} onChange={(event) => { setMonth(event.target.value); setPage(0) }} aria-label="Filter by month" />
         </div>
-        <select className="select-input" value={customerId} onChange={(event) => setCustomerId(event.target.value)} aria-label="Filter by showroom">
-          <option value="">All showrooms</option>
+        <select className="select-input" value={customerId} onChange={(event) => { setCustomerId(event.target.value); setPage(0) }} aria-label="Filter by client">
+          <option value="">All clients</option>
           {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
         </select>
         {hasFilters && <button className="text-button clear-filter" onClick={clearFilters}><X size={14} /> Clear</button>}
-        <button className="button button-quiet button-small sort-button" onClick={() => setNewestFirst((current) => !current)}>
+        <button className="button button-quiet button-small sort-button" onClick={() => { setNewestFirst((current) => !current); setPage(0) }}>
           {newestFirst ? <ArrowDownWideNarrow size={16} /> : <ArrowUpWideNarrow size={16} />}
           {newestFirst ? 'Newest first' : 'Oldest first'}
         </button>
@@ -114,9 +124,9 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
         {filtered.length ? (
           <div className="table-scroll">
             <table className="data-table">
-              <thead><tr><th>Showroom</th><th>Date</th><th>Time</th><th>Employee</th><th>Quantity</th><th className="table-actions-head">Details</th></tr></thead>
+              <thead><tr><th>Client</th><th>Date</th><th>Time</th><th>Contact</th><th>Quantity</th><th className="table-actions-head">Details</th></tr></thead>
               <tbody>
-                {filtered.map((order) => (
+                {visibleOrders.map((order) => (
                   <tr key={order.id}>
                     <td><div className="table-customer"><span className="table-avatar">{order.customer_name.slice(0, 1).toUpperCase()}</span><strong>{order.customer_name}</strong></div></td>
                     <td>{formatDate(order.created_at)}</td>
@@ -142,6 +152,16 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
             {hasFilters && <button className="button button-secondary" onClick={clearFilters}>Clear filters</button>}
           </div>
         )}
+        {filtered.length > pageSize && (
+          <div className="history-pagination" aria-label="Order history pages">
+            <span>Showing {visiblePage * pageSize + 1}–{Math.min((visiblePage + 1) * pageSize, filtered.length)} of {filtered.length}</span>
+            <div>
+              <button className="button button-secondary button-small" disabled={visiblePage === 0} onClick={() => setPage(visiblePage - 1)}>Previous</button>
+              <span>Page {visiblePage + 1} of {pageCount}</span>
+              <button className="button button-secondary button-small" disabled={visiblePage >= pageCount - 1} onClick={() => setPage(visiblePage + 1)}>Next</button>
+            </div>
+          </div>
+        )}
       </div>
 
       {selected && (
@@ -153,8 +173,8 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
             </div>
             {editing ? (
               <form className="modal-form" onSubmit={saveEdit}>
-                <div className="field-group"><label htmlFor="edit-customer">Showroom</label><select id="edit-customer" className="select-input select-input--full" value={customerDraft} onChange={(event) => setCustomerDraft(event.target.value)}>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}</select></div>
-                <div className="field-group"><label htmlFor="edit-employee">Employee</label><input id="edit-employee" className="text-input" value={employeeDraft} onChange={(event) => setEmployeeDraft(event.target.value)} maxLength={120} /></div>
+                <div className="field-group"><label htmlFor="edit-customer">Client</label><select id="edit-customer" className="select-input select-input--full" value={customerDraft} onChange={(event) => setCustomerDraft(event.target.value)}>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}</select></div>
+                <div className="field-group"><label htmlFor="edit-employee">Contact</label><input id="edit-employee" className="text-input" value={employeeDraft} onChange={(event) => setEmployeeDraft(event.target.value)} maxLength={120} /></div>
                 <div className="field-group"><label htmlFor="edit-quantity">Quantity</label><input id="edit-quantity" className="text-input" type="number" min="1" value={quantityDraft} onChange={(event) => setQuantityDraft(event.target.value)} /></div>
                 <div className="field-group"><label htmlFor="edit-notes">Notes</label><textarea id="edit-notes" className="text-input textarea" value={notesDraft} onChange={(event) => setNotesDraft(event.target.value)} maxLength={2000} /></div>
                 <p className="warning-note">Corrections update this order record. Its original date and time will remain unchanged.</p>
@@ -163,10 +183,10 @@ export default function OrderHistoryView({ customers, orders, onUpdateOrder, onD
             ) : (
               <>
                 <div className="detail-grid">
-                  <div><span>Showroom</span><strong>{selected.customer_name}</strong></div>
+                  <div><span>Client</span><strong>{selected.customer_name}</strong></div>
                   <div><span>Recorded on</span><strong>{formatDate(selected.created_at)}</strong></div>
                   <div><span>Time (IST)</span><strong>{formatTime(selected.created_at)}</strong></div>
-                  <div><span>Employee</span><strong>{selected.employee_name || 'Not recorded'}</strong></div>
+                  <div><span>Contact</span><strong>{selected.employee_name || 'Not recorded'}</strong></div>
                   <div><span>Quantity</span><strong>{selected.quantity ?? 'Not recorded'}</strong></div>
                   <div className="detail-full"><span>Notes</span><strong>{selected.notes || 'No notes added'}</strong></div>
                 </div>
