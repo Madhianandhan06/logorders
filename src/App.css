@@ -878,3 +878,85 @@
     .stat-caption { overflow-wrap: anywhere; }
     .today-label { display: none; }
   }
+
+/* Garland Orders visual refresh — warm botanical workspace */
+:root {
+  font-family: Inter, "Aptos", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01" on;
+}
+.app-shell[data-theme="forest"] {
+  --theme-bg: #f5f4ed;
+  --theme-surface: #fffefa;
+  --theme-surface-alt: #f2f2e9;
+  --theme-input: #fffefa;
+  --theme-sidebar: rgba(250,249,242,.97);
+  --theme-topbar: rgba(250,249,242,.94);
+  --theme-ink: #24392e;
+  --theme-muted: #788579;
+  --theme-line: #e4e6da;
+  --theme-accent: #477b5c;
+  --theme-accent-hover: #38694d;
+  --theme-accent-soft: #e8f0e7;
+  --theme-accent-text: #38694d;
+  --theme-secondary: #f1f3eb;
+  --theme-secondary-text: #45584a;
+  --theme-button-ink: #fffefa;
+  --theme-shadow: 0 12px 34px rgba(39,57,42,.055), 0 2px 7px rgba(39,57,42,.035);
+  --theme-glow-one: rgba(126,164,120,.12);
+  --theme-glow-two: rgba(204,187,137,.10);
+}
+.app-shell[data-theme="forest"] { color: #24392e; background: #f5f4ed; }
+.app-shell[data-theme="forest"] .sidebar { box-shadow: 8px 0 28px rgba(39,57,42,.035); }
+.app-shell[data-theme="forest"] .brand-mark {
+  display: grid; width: 42px; height: 42px; place-items: center;
+  border: 1px solid #d9e5d7; border-radius: 14px;
+  color: #f8f8ef; background: #315b42; box-shadow: 0 5px 13px rgba(49,91,66,.16);
+}
+.app-shell[data-theme="forest"] .sidebar-brand strong { color: #263d30; font-size: 16px; font-weight: 750; letter-spacing: -.55px; }
+.app-shell[data-theme="forest"] .sidebar-brand span { color: #8b9889; font-size: 9px; letter-spacing: 1.45px; }
+.app-shell[data-theme="forest"] .nav-item { min-height: 46px; border-radius: 10px; font-size: 12px; font-weight: 550; }
+.app-shell[data-theme="forest"] .nav-item--active { color: #315b42; background: #e8f0e7; }
+.app-shell[data-theme="forest"] .topbar { backdrop-filter: blur(16px); }
+.app-shell[data-theme="forest"] .content-area { max-width: 1320px; padding: 42px clamp(22px,3.2vw,48px) 28px; }
+.app-shell[data-theme="forest"] .page-heading h1,
+.app-shell[data-theme="forest"] .auth-card h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: -.8px; }
+.app-shell[data-theme="forest"] .page-heading h1 { font-size: clamp(30px,3vw,38px); }
+.app-shell[data-theme="forest"] .eyebrow { color: #728b72; font-size: 10px; letter-spacing: 1.65px; }
+.app-shell[data-theme="forest"] .page-description { font-size: 13px; color: #7c897d; }
+.app-shell[data-theme="forest"] .panel,
+.app-shell[data-theme="forest"] .order-composer { border-radius: 16px; }
+.app-shell[data-theme="forest"] .stat-card { min-height: 138px; padding: 20px 21px; }
+.app-shell[data-theme="forest"] .stat-card > strong { color: #294532; font-family: Georgia, "Times New Roman", serif; font-size: 31px; font-weight: 500; }
+.app-shell[data-theme="forest"] .composer-heading h2,
+.app-shell[data-theme="forest"] .section-title-row h2 { color: #2b4032; font-size: 16px; font-weight: 700; letter-spacing: -.35px; }
+.app-shell[data-theme="forest"] .order-composer { padding: 24px; gap: 17px; }
+.app-shell[data-theme="forest"] .text-input,
+.app-shell[data-theme="forest"] .select-input,
+.app-shell[data-theme="forest"] .autocomplete > input,
+.app-shell[data-theme="forest"] .search-field,
+.app-shell[data-theme="forest"] .filter-field,
+.app-shell[data-theme="forest"] .month-input-wrap { border-radius: 9px; }
+.app-shell[data-theme="forest"] .button { min-height: 40px; border-radius: 9px; font-size: 12px; }
+.app-shell[data-theme="forest"] .button-primary { box-shadow: 0 5px 12px rgba(49,91,66,.15); }
+.app-shell[data-theme="forest"] .recent-item { min-height: 63px; }
+.app-shell[data-theme="forest"] .data-table th { letter-spacing: .55px; text-transform: uppercase; }
+.app-shell[data-theme="forest"] .data-table th,
+.app-shell[data-theme="forest"] .data-table td { padding-right: 17px; padding-left: 17px; }
+.app-shell[data-theme="forest"] .auth-page,
+.app-shell[data-theme="forest"].auth-page { background: #f5f4ed; }
+.app-shell[data-theme="forest"] .auth-card,
+.app-shell[data-theme="forest"] .setup-card { border-radius: 22px; padding: 38px; }
+.app-shell[data-theme="forest"] .brand-mark--large { width: 62px; height: 62px; border-radius: 19px; }
+.app-shell[data-theme="forest"] .auth-intro { color: #788579; font-size: 12px; }
+.app-shell[data-theme="forest"] .auth-input { border-radius: 9px; }
+.app-shell[data-theme="forest"] .auth-form label { font-size: 11px; font-weight: 650; }
+.app-shell[data-theme="forest"] .app-footer { border-color: #e4e6da; }
+.app-shell[data-theme="forest"] .background-decorations { opacity: .16; }
+@media (max-width: 900px) {
+  .app-shell[data-theme="forest"] .content-area { padding: 30px 22px 24px; }
+}
+@media (max-width: 600px) {
+  .app-shell[data-theme="forest"] .content-area { padding: 24px 15px 22px; }
+  .app-shell[data-theme="forest"] .order-composer { padding: 18px; }
+  .app-shell[data-theme="forest"] .auth-card { padding: 27px 22px; }
+}

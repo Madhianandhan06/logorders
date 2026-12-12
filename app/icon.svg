@@ -1,7 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg width="512" height="512" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- ProductOS Origami Favicon -->
-  <path d="M4 32 L18 4 L32 32 Z" fill="#BBBBBB"/>
-  <path d="M18 4 L4 32 L18 32 Z" fill="#555555"/>
-  <path d="M18 4 L18 32 L32 4 Z" fill="#1A1A1A"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<rect width="64" height="64" rx="18" fill="#315B42"/>
+<g stroke="#F8F8EF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 16c7 13 12 22 18 34 6-12 11-21 18-34"/>
+<path d="M14 16c11 1 16 8 18 17 2-9 7-16 18-17"/>
+<path d="M21 29c-8-3-11 2-7 6 4 3 9 0 12-3M43 29c8-3 11 2 7 6-4 3-9 0-12-3"/>
+<path d="M26 40c-6-2-8 3-4 6 4 2 8-1 10-4M38 40c6-2 8 3 4 6-4 2-8-1-10-4"/>
+<path d="M32 50v5"/>
+</g><circle cx="32" cy="12" r="3" fill="#E2C98E"/>
 </svg>

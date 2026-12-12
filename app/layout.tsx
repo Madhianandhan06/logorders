@@ -7,14 +7,14 @@ import '../src/App.css'
 export const metadata: Metadata = {
   openGraph: {
     type: "website",
-    siteName: "ProductOS",
-    title: "Built with ProductOS",
-    description: "AI-native product development platform",
+    siteName: "Garland Orders",
+    title: "Garland Orders — Order Register",
+    description: "A thoughtful, secure workspace for managing garland showroom orders.",
     images: [{ url: "https://productos.dev/og-image.png", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Built with ProductOS",
+    title: "Garland Orders — Order Register",
     images: ["https://productos.dev/og-image.png"],
   },
   title: 'Garland Orders — Order Register',

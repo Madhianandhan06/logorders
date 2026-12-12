@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Flower2, LockKeyhole, Mail } from 'lucide-react'
+import { LockKeyhole, Mail } from 'lucide-react'
+import BrandMark from './BrandMark'
 import type { AppTheme } from '../types'
 import BackgroundDecorations from './BackgroundDecorations'
 
@@ -27,7 +28,7 @@ export default function AuthView({ theme, animationsEnabled, busy, notice, onGoo
     <main className="auth-page app-shell" data-theme={theme} data-animations={animationsEnabled ? 'on' : 'off'}>
       <BackgroundDecorations theme={theme} />
       <section className="auth-card">
-        <div className="brand-mark brand-mark--large"><Flower2 size={26} /></div>
+        <div className="brand-mark brand-mark--large"><BrandMark size={34} /></div>
         <p className="eyebrow">GARLAND ORDERS</p>
         <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
         <p className="auth-intro">Sign in to securely manage your client orders.</p>

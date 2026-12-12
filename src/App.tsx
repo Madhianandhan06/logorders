@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CalendarDays, Check, ChevronLeft, Flower2, LayoutDashboard, LogOut, Menu, Palette, Settings, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { AlertCircle, CalendarDays, Check, ChevronLeft, LayoutDashboard, LogOut, Menu, Palette, Settings, ShieldCheck, Sparkles, X } from 'lucide-react'
 import AdminView from './components/AdminView'
+import BrandMark from './components/BrandMark'
 import BackgroundDecorations from './components/BackgroundDecorations'
 import AuthView from './components/AuthView'
 import DashboardView from './components/DashboardView'
@@ -74,7 +75,7 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
   const [savingSettings, setSavingSettings] = useState(false)
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [theme, setTheme] = useState<AppTheme>('charcoal')
+  const [theme, setTheme] = useState<AppTheme>('forest')
   const [animationsEnabled, setAnimationsEnabled] = useState(true)
   const submittingRef = useRef(false)
   const notify = useCallback((type: 'success' | 'error', message: string) => {
@@ -431,7 +432,7 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
             <div className="loading-mark" aria-hidden="true">
               <span className="loading-orbit loading-orbit--outer" />
               <span className="loading-orbit loading-orbit--inner" />
-              <Flower2 size={25} />
+              <BrandMark size={27} />
             </div>
             <div className="loading-copy">
               <strong>Preparing your workspace</strong>
@@ -455,7 +456,7 @@ export default function App({ initialAuthError }: { initialAuthError?: string })
       <BackgroundDecorations theme={theme} />
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar--open' : ''}`}>
         <div className="sidebar-brand">
-          <div className="brand-mark"><Flower2 size={20} /></div>
+          <div className="brand-mark"><BrandMark size={23} /></div>
           <div><strong>Garland</strong><span>ORDER REGISTER</span></div>
           <button className="icon-button mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close menu"><X size={18} /></button>
         </div>
