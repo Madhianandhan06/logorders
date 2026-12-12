@@ -1,0 +1,46 @@
+export type Customer = {
+  id: string
+  user_id: string
+  name: string
+  created_at: string
+}
+
+export type Employee = {
+  id: string
+  user_id: string
+  customer_id: string
+  name: string
+  created_at: string
+}
+
+export type GarlandOrder = {
+  id: string
+  user_id: string
+  customer_id: string
+  customer_name: string
+  employee_name: string | null
+  quantity: number | null
+  notes: string | null
+  created_at: string
+}
+
+export type AppSettings = {
+  id?: string
+  user_id: string
+  business_name: string
+  business_address: string
+  business_phone: string
+  report_title: string
+  updated_at?: string
+}
+
+export type UserRole = 'user' | 'admin'
+
+export type AdminAccount = {
+  id: string
+  email: string
+  role: UserRole
+  created_at: string
+}
+
+export type Page = 'Dashboard' | 'Record Order' | 'Customers' | 'Order History' | 'Monthly Reports' | 'Settings' | 'Admin'
