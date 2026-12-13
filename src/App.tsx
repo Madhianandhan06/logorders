@@ -133,7 +133,6 @@ export default function App() {
           )}
           <DashboardView
             customers={[]}
-            employees={[]}
             orders={currentResult?.summary?.recentOrders ?? emptyOrders}
             summary={currentResult?.summary}
             readOnly

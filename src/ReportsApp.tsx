@@ -61,7 +61,7 @@ export default function ReportsApp({ returnToAdmin = false }: Props) {
   const backToAdmin = authUser?.role === 'admin' || (returnToAdmin && !authResolved)
 
   return (
-    <div className={tw("app-shell")} data-theme="charcoal">
+    <div className={tw("app-shell")} data-theme={authUser?.role === 'admin' ? 'slate' : 'charcoal'}>
       <main className={tw("main-area report-only-main")}>
         <header className={tw("topbar")}>
           <div className={tw("topbar-left")}>

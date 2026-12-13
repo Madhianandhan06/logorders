@@ -23,7 +23,7 @@ export default function AuthView({ busy, notice, onGoogleSignIn, onSignIn, onSig
   }
 
   return (
-    <main className={tw("auth-page app-shell")} data-theme="forest-dark">
+    <main className={tw("auth-page app-shell")} data-theme="slate">
       <SiteDateTime standalone accountAction={{ label: 'Sign in', href: '/admin' }} />
       <section className={tw("auth-card")}>
         <div className={tw("brand-mark brand-mark--large")}><BrandMark size={34} /></div>

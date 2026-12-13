@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Flower2, Trash2 } from 'lucide-react'
+import { AlertCircle, Flower2, Plus, Trash2, X } from 'lucide-react'
 import AuthView from './components/AuthView'
 import DashboardSkeleton from './components/DashboardSkeleton'
 import DashboardView from './components/DashboardView'
@@ -10,13 +10,12 @@ import OrderHistoryView from './components/OrderHistoryView'
 import SiteDateTime from './components/SiteDateTime'
 import { ApiError, apiRequest } from './lib/api'
 import { capitalizeFirst } from './lib/format'
-import type { Customer, Employee, GarlandOrder, UserRole } from './types'
+import type { Customer, GarlandOrder, UserRole } from './types'
 
 import { tw } from './lib/tailwindStyles'
 type SessionUser = { id: string; email: string; role: UserRole }
 type WorkspaceData = {
   customers: Customer[]
-  employees: Employee[]
   orders: GarlandOrder[]
 }
 type EditableOrder = Pick<GarlandOrder, 'customer_id' | 'customer_name' | 'employee_name' | 'quantity' | 'notes'>
@@ -31,8 +30,8 @@ export default function AdminApp() {
   const [authBusy, setAuthBusy] = useState(false)
   const [authNotice, setAuthNotice] = useState('')
   const [customers, setCustomers] = useState<Customer[]>([])
-  const [employees, setEmployees] = useState<Employee[]>([])
   const [orders, setOrders] = useState<GarlandOrder[]>([])
+  const [addingEmployeeName, setAddingEmployeeName] = useState(false)
   const [dataState, setDataState] = useState<{ userId: string; retry: number; error: string } | null>(null)
   const [retry, setRetry] = useState(0)
   const [actionError, setActionError] = useState('')
@@ -72,7 +71,6 @@ export default function AdminApp() {
         const data = await apiRequest<WorkspaceData>('/api/data', { cache: 'no-store' })
         if (!active) return
         setCustomers(data.customers)
-        setEmployees(data.employees)
         setOrders(data.orders)
         setDataState({ userId: user.id, retry, error: '' })
       } catch (error: unknown) {
@@ -115,8 +113,8 @@ export default function AdminApp() {
   const clearWorkspace = () => {
     setUser(null)
     setCustomers([])
-    setEmployees([])
     setOrders([])
+    setAddingEmployeeName(false)
     setDataState(null)
     setActionError('')
   }
@@ -171,26 +169,9 @@ export default function AdminApp() {
     }
   }, [])
 
-  const addEmployee = useCallback(async (customerId: string, name: string): Promise<Employee | null> => {
-    setActionError('')
-    try {
-      const { employee } = await apiRequest<{ employee: Employee }>(`/api/customers/${customerId}/employees`, {
-        method: 'POST',
-        body: JSON.stringify({ name: name.trim() }),
-      })
-      setEmployees((current) => [...current, employee].sort((a, b) => a.name.localeCompare(b.name)))
-      return employee
-    } catch (error) {
-      setActionError(errorMessage(error, 'Could not save this contact.'))
-      return null
-    }
-  }, [])
-
   const createOrder = useCallback(async (
     customer: Customer,
-    employeeName: string,
     quantity: string,
-    notes: string,
     orderDate: string,
   ): Promise<boolean> => {
     setSubmitting(true)
@@ -204,9 +185,7 @@ export default function AdminApp() {
         method: 'POST',
         body: JSON.stringify({
           customer_id: customer.id,
-          employee_name: employeeName.trim() || null,
           quantity: parsedQuantity,
-          notes: notes.trim() || null,
           order_date: orderDate,
         }),
       })
@@ -265,7 +244,7 @@ export default function AdminApp() {
 
   if (authLoading) {
     return (
-      <main className={tw("auth-page app-shell auth-loading-page")} data-theme="forest-dark">
+      <main className={tw("auth-page app-shell auth-loading-page")} data-theme="slate">
         <SiteDateTime standalone />
         <section className="auth-loading-state" role="status" aria-label="Checking administrator access">
           <div className="auth-loading-mark" aria-hidden="true"><Flower2 size={28} /></div>
@@ -292,7 +271,7 @@ export default function AdminApp() {
 
   if (user.role !== 'admin') {
     return (
-      <main className={tw("auth-page app-shell")} data-theme="forest-dark">
+      <main className={tw("auth-page app-shell")} data-theme="slate">
         <SiteDateTime standalone accountAction={{ label: 'Sign out', onClick: () => void signOut() }} />
         <section className={tw("auth-card")}>
           <h1>Administrator access required</h1>
@@ -304,19 +283,39 @@ export default function AdminApp() {
   }
 
   return (
-    <div className={tw("app-shell")} data-theme="forest-dark">
+    <div className={tw("app-shell")} data-theme="slate">
       <main className={tw("main-area report-only-main admin-main")}>
         <header className={tw("topbar")}>
           <div className={tw("topbar-left")}>
             <div className={tw("brand-mark")}><Flower2 size={19} /></div>
             <strong>{adminView === 'entry' ? 'Admin order entry' : 'Order history'}</strong>
+            {adminView === 'entry' && (
+              <button
+                type="button"
+                className={tw("button button-secondary button-small admin-add-employee-button")}
+                aria-expanded={addingEmployeeName}
+                aria-controls="order-add-client-form"
+                disabled={submitting}
+                onClick={() => setAddingEmployeeName((value) => !value)}
+              >
+                {addingEmployeeName ? <X size={15} /> : <Plus size={15} />}
+                {addingEmployeeName ? 'Hide' : 'Add employee'}
+              </button>
+            )}
           </div>
           <div className={tw("topbar-right")}>
             <div className={tw("admin-header-actions")}>
               <button
                 type="button"
                 className={tw("button button-secondary button-small")}
-                onClick={() => setAdminView((current) => current === 'entry' ? 'history' : 'entry')}
+                onClick={() => {
+                  if (adminView === 'entry') {
+                    setAddingEmployeeName(false)
+                    setAdminView('history')
+                  } else {
+                    setAdminView('entry')
+                  }
+                }}
               >
                 {adminView === 'entry' ? <><Trash2 size={15} /> Manage / delete</> : 'Order entry'}
               </button>
@@ -338,13 +337,13 @@ export default function AdminApp() {
           ) : !dataError && (adminView === 'entry' ? (
             <DashboardView
               customers={customers}
-              employees={employees}
               orders={orders}
               submitting={submitting}
               canDownloadPdf
+              addingEmployeeName={addingEmployeeName}
+              onAddingEmployeeNameChange={setAddingEmployeeName}
               onCreateCustomer={createCustomer}
               onRenameCustomer={renameCustomer}
-              onAddEmployee={addEmployee}
               onCreateOrder={createOrder}
               showNavigation={false}
             />

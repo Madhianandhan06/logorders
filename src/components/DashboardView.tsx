@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, ClipboardList, Download, Pencil, UsersRound, X } from 'lucide-react'
-import type { Customer, DailyDashboardOrder, Employee, MonthlyReportOrder, Page, PublicDailySummary } from '../types'
+import type { Customer, DailyDashboardOrder, MonthlyReportOrder, Page, PublicDailySummary } from '../types'
 import { capitalizeFirst, formatDate, formatTime, getLocalDateKey, getLocalMonthKey } from '../lib/format'
 import { publicReportSettings } from '../lib/reportSettings'
 import { apiRequest } from '../lib/api'
@@ -10,14 +10,14 @@ import Skeleton from './Skeleton'
 import { tw } from '../lib/tailwindStyles'
 type Props = {
   customers: Customer[]
-  employees: Employee[]
   orders: DailyDashboardOrder[]
   submitting?: boolean
   canDownloadPdf?: boolean
   onCreateCustomer?: (name: string) => Promise<Customer | null>
   onRenameCustomer?: (customerId: string, name: string) => Promise<boolean>
-  onAddEmployee?: (customerId: string, name: string) => Promise<Employee | null>
-  onCreateOrder?: (customer: Customer, employeeName: string, quantity: string, notes: string, orderDate: string) => Promise<boolean>
+  onCreateOrder?: (customer: Customer, quantity: string, orderDate: string) => Promise<boolean>
+  addingEmployeeName?: boolean
+  onAddingEmployeeNameChange?: (adding: boolean) => void
   onNavigate?: (page: Extract<Page, 'Order History' | 'Monthly Reports'>) => void
   showNavigation?: boolean
   readOnly?: boolean
@@ -77,7 +77,7 @@ export default function DashboardView(props: Props) {
     ? []
     : (props.summary?.todayOrders ?? props.orders.filter((order) => getLocalDateKey(order.created_at) === getLocalDateKey(now)))
   const clientNames = props.summary?.clientNames ?? props.customers.map((customer) => customer.name).sort((a, b) => a.localeCompare(b))
-  const canManageOrders = !props.readOnly && props.onCreateCustomer && props.onAddEmployee && props.onCreateOrder
+  const canManageOrders = !props.readOnly && props.onCreateCustomer && props.onCreateOrder && props.onAddingEmployeeNameChange
   const downloadCurrentMonthPdf = async () => {
     if (!props.canDownloadPdf || downloadingPdf) return
     const month = getLocalMonthKey(now)
@@ -139,24 +139,27 @@ export default function DashboardView(props: Props) {
         </div>
       )}
 
+      {props.readOnly && (
       <div className={tw("stat-grid")}>
-        <button
-          type="button"
-          className={tw("panel stat-card stat-card--interactive")}
-          aria-haspopup="dialog"
-          aria-controls="dashboard-detail-modal"
-          onClick={showTodayOrders}
-        >
-          <span className={tw("stat-card-top")}><span>Quantity today</span><span className={tw("stat-icon stat-icon--green")}><ClipboardList size={18} /></span></span>
-          <strong>{props.loading ? <Skeleton className="mt-1 h-6 w-24 max-w-full" /> : todayQuantity}</strong>
-          {props.loading ? (
-            <Skeleton className="mt-auto h-8 w-full rounded-md" />
-          ) : (
-            <span className={tw("text-button stat-card-action")}>View orders <ArrowRight size={14} aria-hidden="true" /></span>
-          )}
-        </button>
+        {props.readOnly && (
+          <button
+            type="button"
+            className={tw("panel stat-card stat-card--interactive")}
+            aria-haspopup="dialog"
+            aria-controls="dashboard-detail-modal"
+            onClick={showTodayOrders}
+          >
+            <span className={tw("stat-card-top")}><span>Quantity today</span><span className={tw("stat-icon stat-icon--green")}><ClipboardList size={18} /></span></span>
+            <strong>{props.loading ? <Skeleton className="mt-1 h-6 w-24 max-w-full" /> : todayQuantity}</strong>
+            {props.loading ? (
+              <Skeleton className="mt-auto h-8 w-full rounded-md" />
+            ) : (
+              <span className={tw("text-button stat-card-action")}>View orders <ArrowRight size={14} aria-hidden="true" /></span>
+            )}
+          </button>
+        )}
         <article className={tw("panel stat-card stat-card--month")}>
-          <div className={tw("stat-card-top")}><span>Quantity this month</span><span className={tw("stat-icon stat-icon--orange")}><CalendarDays size={18} /></span></div>
+          <div className={tw("stat-card-top")}><span>{props.readOnly ? 'Quantity this month' : 'So far this month'}</span><span className={tw("stat-icon stat-icon--orange")}><CalendarDays size={18} /></span></div>
           <strong>{props.loading ? <Skeleton className="mt-1 h-6 w-24 max-w-full" /> : monthQuantity}</strong>
           <div className={tw("stat-card-bottom")}>
             {props.readOnly && <span className={tw("stat-caption")}>Quantity recorded this month</span>}
@@ -170,25 +173,28 @@ export default function DashboardView(props: Props) {
           </div>
           {pdfError && <span className={tw("stat-card-error")} role="alert">{pdfError}</span>}
         </article>
-        <button
-          type="button"
-          className={tw("panel stat-card stat-card--interactive")}
-          aria-haspopup="dialog"
-          aria-controls="dashboard-detail-modal"
-          onClick={() => setActiveDialog('clients')}
-        >
-          <span className={tw("stat-card-top")}><span>Employee names</span><span className={tw("stat-icon stat-icon--blue")}><UsersRound size={18} /></span></span>
-          <strong>{props.loading ? <Skeleton className="mt-1 h-6 w-24 max-w-full" /> : clientCount}</strong>
-          <div className={tw("stat-card-bottom")}>
-            {props.readOnly && <span className={tw("stat-caption")}>Registered employee names</span>}
-            {props.loading ? (
-              <Skeleton className="h-8 w-full rounded-md" />
-            ) : (
-              <span className={tw("text-button stat-card-action")}>View employee names <ArrowRight size={14} aria-hidden="true" /></span>
-            )}
-          </div>
-        </button>
+        {props.readOnly && (
+          <button
+            type="button"
+            className={tw("panel stat-card stat-card--interactive")}
+            aria-haspopup="dialog"
+            aria-controls="dashboard-detail-modal"
+            onClick={() => setActiveDialog('clients')}
+          >
+            <span className={tw("stat-card-top")}><span>Employee names</span><span className={tw("stat-icon stat-icon--blue")}><UsersRound size={18} /></span></span>
+            <strong>{props.loading ? <Skeleton className="mt-1 h-6 w-24 max-w-full" /> : clientCount}</strong>
+            <div className={tw("stat-card-bottom")}>
+              <span className={tw("stat-caption")}>Registered employee names</span>
+              {props.loading ? (
+                <Skeleton className="h-8 w-full rounded-md" />
+              ) : (
+                <span className={tw("text-button stat-card-action")}>View employee names <ArrowRight size={14} aria-hidden="true" /></span>
+              )}
+            </div>
+          </button>
+        )}
       </div>
+      )}
       <dialog
         ref={detailsDialogRef}
         className={tw("dashboard-modal")}
@@ -310,55 +316,80 @@ export default function DashboardView(props: Props) {
         </div>
       </dialog>
 
-      <div className={tw(`dashboard-columns ${canManageOrders ? '' : 'dashboard-columns--read-only'}`)}>
-        {canManageOrders && props.onCreateCustomer && props.onAddEmployee && props.onCreateOrder && (
-          <OrderComposer
-            compact
-            customers={props.customers}
-            employees={props.employees}
-            submitting={props.submitting ?? false}
-            onCreateCustomer={props.onCreateCustomer}
-            onAddEmployee={props.onAddEmployee}
-            onCreateOrder={props.onCreateOrder}
-          />
-        )}
-        <section className={tw("panel recent-panel")}>
-          <div className={tw("section-title-row")}>
-            <div><h2>Recent orders</h2>{props.readOnly && <p>This month&apos;s orders, newest first.</p>}</div>
-            {props.showNavigation !== false && <button className={tw("text-button")} onClick={() => props.onNavigate?.('Order History')}>View all <ArrowRight size={15} /></button>}
+      <div className={tw(`dashboard-columns ${props.readOnly ? 'dashboard-columns--read-only' : 'dashboard-columns--admin-entry'}`)}>
+        {canManageOrders && props.onCreateCustomer && props.onCreateOrder && props.onAddingEmployeeNameChange && (
+          <div className="admin-order-entry">
+            <div className="admin-order-entry__tools">
+              <span className="admin-order-entry__month" aria-label={`Total quantity so far this month: ${monthQuantity}`}>
+                <CalendarDays size={14} aria-hidden="true" />
+                <span>So far this month</span>
+                <strong>{monthQuantity}</strong>
+              </span>
+              {props.canDownloadPdf && (
+                <div className="admin-order-entry__pdf">
+                  <button
+                    type="button"
+                    className="admin-order-entry__pdf-button"
+                    onClick={() => void downloadCurrentMonthPdf()}
+                    disabled={downloadingPdf}
+                  >
+                    <Download size={13} aria-hidden="true" />
+                    {downloadingPdf ? 'Preparing…' : pdfGenerated ? 'PDF ready' : 'Get PDF'}
+                  </button>
+                  {pdfError && <span className="admin-order-entry__pdf-error" role="alert">{pdfError}</span>}
+                </div>
+              )}
+            </div>
+            <OrderComposer
+              compact
+              customers={props.customers}
+              submitting={props.submitting ?? false}
+              addingCustomer={props.addingEmployeeName ?? false}
+              onAddingCustomerChange={props.onAddingEmployeeNameChange}
+              onCreateCustomer={props.onCreateCustomer}
+              onCreateOrder={props.onCreateOrder}
+            />
           </div>
-          {props.loading ? (
-            <div className={tw("recent-list")} role="status" aria-label="Loading recent orders">
-              {[0, 1, 2].map((item) => (
-                <div className={tw("recent-item")} key={item}>
-                  <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <Skeleton className="h-3 w-32 max-w-full" />
-                    <Skeleton className="h-3 w-44 max-w-full" />
-                  </div>
-                  <Skeleton className="h-5 w-8 shrink-0" />
-                </div>
-              ))}
+        )}
+        {props.readOnly && (
+          <section className={tw("panel recent-panel")}>
+            <div className={tw("section-title-row")}>
+              <div><h2>Recent orders</h2><p>This month&apos;s orders, newest first.</p></div>
+              {props.showNavigation !== false && <button className={tw("text-button")} onClick={() => props.onNavigate?.('Order History')}>View all <ArrowRight size={15} /></button>}
             </div>
-          ) : props.unavailable ? (
-            <div className={tw("empty-recent")}><span>Daily orders are unavailable.</span></div>
-          ) : recentOrders.length ? (
-            <div className={tw("recent-list")} role="region" aria-label="Recent orders this month" tabIndex={0}>
-              {recentOrders.map((order) => (
-                <div className={tw("recent-item")} key={order.id}>
-                  <div className={tw("recent-avatar")}>{order.customer_name.slice(0, 1).toUpperCase()}</div>
-                  <div className={tw("recent-main")}>
-                    <strong>{order.customer_name}</strong>
-                    <span>{formatDate(order.created_at)} · {formatTime(order.created_at)}</span>
+            {props.loading ? (
+              <div className={tw("recent-list")} role="status" aria-label="Loading recent orders">
+                {[0, 1, 2].map((item) => (
+                  <div className={tw("recent-item")} key={item}>
+                    <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <Skeleton className="h-3 w-32 max-w-full" />
+                      <Skeleton className="h-3 w-44 max-w-full" />
+                    </div>
+                    <Skeleton className="h-5 w-8 shrink-0" />
                   </div>
-                  {order.quantity !== null && <span className={tw("quantity-badge")}>× {order.quantity}</span>}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className={tw("empty-recent")}><ClipboardList size={24} /><span>No orders recorded yet</span>{props.readOnly && <small>Your new orders will appear here.</small>}</div>
-          )}
-        </section>
+                ))}
+              </div>
+            ) : props.unavailable ? (
+              <div className={tw("empty-recent")}><span>Daily orders are unavailable.</span></div>
+            ) : recentOrders.length ? (
+              <div className={tw("recent-list")} role="region" aria-label="Recent orders this month" tabIndex={0}>
+                {recentOrders.map((order) => (
+                  <div className={tw("recent-item")} key={order.id}>
+                    <div className={tw("recent-avatar")}>{order.customer_name.slice(0, 1).toUpperCase()}</div>
+                    <div className={tw("recent-main")}>
+                      <strong>{order.customer_name}</strong>
+                      <span>{formatDate(order.created_at)} · {formatTime(order.created_at)}</span>
+                    </div>
+                    {order.quantity !== null && <span className={tw("quantity-badge")}>× {order.quantity}</span>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className={tw("empty-recent")}><ClipboardList size={24} /><span>No orders recorded yet</span><small>Your new orders will appear here.</small></div>
+            )}
+          </section>
+        )}
       </div>
     </section>
   )
