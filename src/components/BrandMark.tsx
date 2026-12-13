@@ -1,9 +1,10 @@
+import { tw } from '../lib/tailwindStyles'
 type Props = { size?: number; className?: string }
 
 export default function BrandMark({ size = 22, className }: Props) {
   return (
     <svg
-      className={className}
+      className={tw(className)}
       width={size}
       height={size}
       viewBox="0 0 40 40"

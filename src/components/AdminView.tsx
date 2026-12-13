@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ShieldCheck, UserRound } from 'lucide-react'
 import type { AdminAccount, UserRole } from '../types'
 
+import { tw } from '../lib/tailwindStyles'
 type Props = {
   accounts: AdminAccount[]
   currentUserId: string
@@ -35,21 +36,21 @@ function AccountRow({
 
   return (
     <tr>
-      <td><div className="table-customer"><span className="table-avatar"><UserRound size={15} /></span><strong>{account.email}</strong></div></td>
+      <td><div className={tw("table-customer")}><span className={tw("table-avatar")}><UserRound size={15} /></span><strong>{account.email}</strong></div></td>
       <td>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(account.created_at))}</td>
       <td>
-        <div className="admin-role-control">
-          <select className="select-input" aria-label={`Role for ${account.email}`} value={role} onChange={(event) => setRole(event.target.value as UserRole)}>
+        <div className={tw("admin-role-control")}>
+          <select className={tw("select-input")} aria-label={`Role for ${account.email}`} value={role} onChange={(event) => setRole(event.target.value as UserRole)}>
             <option value="user">User</option>
             <option value="admin">Admin</option>
           </select>
-          <button className="button button-secondary button-small" disabled={saving || role === account.role} onClick={() => void saveRole()}>
+          <button className={tw("button button-secondary button-small")} disabled={saving || role === account.role} onClick={() => void saveRole()}>
             {saving ? 'Saving…' : 'Save role'}
           </button>
         </div>
       </td>
       <td>
-        <button className="button button-quiet button-small" onClick={() => onSelectAccount(account.id)}>
+        <button className={tw("button button-quiet button-small")} onClick={() => onSelectAccount(account.id)}>
           {active ? 'Current workspace' : 'Open workspace'}
         </button>
       </td>
@@ -59,23 +60,23 @@ function AccountRow({
 
 export default function AdminView({ accounts, currentUserId, activeAccountId, onSelectAccount, onChangeRole }: Props) {
   return (
-    <section className="page-section">
-      <div className="page-heading">
+    <section className={tw("page-section")}>
+      <div className={tw("page-heading")}>
         <div>
-          <p className="eyebrow">ACCESS CONTROL</p>
+          <p className={tw("eyebrow")}>ACCESS CONTROL</p>
           <h1>Admin</h1>
-          <p className="page-description">Manage account roles or open an account workspace to review and manage its records.</p>
+          <p className={tw("page-description")}>Manage account roles or open an account workspace to review and manage its records.</p>
         </div>
-        <div className="record-count"><strong>{accounts.length}</strong><span>accounts</span></div>
+        <div className={tw("record-count")}><strong>{accounts.length}</strong><span>accounts</span></div>
       </div>
-      <div className="panel table-panel">
-        <div className="settings-section-heading">
-          <div className="settings-icon"><ShieldCheck size={20} /></div>
+      <div className={tw("panel table-panel")}>
+        <div className={tw("settings-section-heading")}>
+          <div className={tw("settings-icon")}><ShieldCheck size={20} /></div>
           <div><h2>Accounts</h2><p>Users can access only their own data. Admins can access every account workspace.</p></div>
         </div>
         {accounts.length ? (
-          <div className="table-scroll">
-            <table className="data-table">
+          <div className={tw("table-scroll")}>
+            <table className={tw("data-table")}>
               <thead><tr><th>Account</th><th>Created</th><th>Role</th><th>Workspace</th></tr></thead>
               <tbody>
                 {accounts.map((account) => (
@@ -91,7 +92,7 @@ export default function AdminView({ accounts, currentUserId, activeAccountId, on
             </table>
           </div>
         ) : (
-          <div className="empty-state table-empty"><h3>No accounts found</h3><p>Accounts will appear here after they sign up.</p></div>
+          <div className={tw("empty-state table-empty")}><h3>No accounts found</h3><p>Accounts will appear here after they sign up.</p></div>
         )}
       </div>
     </section>

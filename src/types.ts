@@ -24,6 +24,18 @@ export type GarlandOrder = {
   created_at: string
 }
 
+export type MonthlyReportOrder = Pick<GarlandOrder, 'id' | 'customer_name' | 'quantity' | 'created_at'>
+export type DailyDashboardOrder = MonthlyReportOrder
+
+export type PublicDailySummary = {
+  todayQuantity: number
+  todayOrders: DailyDashboardOrder[]
+  monthQuantity: number
+  clientCount: number
+  clientNames: string[]
+  recentOrders: DailyDashboardOrder[]
+}
+
 export type AppSettings = {
   id?: string
   user_id: string

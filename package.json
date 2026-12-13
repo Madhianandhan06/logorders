@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "lint": "oxlint",
-    "test": "tsx --test src/lib/server/authorization.test.ts",
+    "test": "tsx --test src/lib/server/authorization.test.ts src/lib/reportData.test.ts",
     "start": "next start"
   },
   "dependencies": {

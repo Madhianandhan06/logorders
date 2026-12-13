@@ -1,5 +1,10 @@
 export const timeZone = 'Asia/Kolkata'
 
+export function capitalizeFirst(value: string): string {
+  const [first, ...rest] = value.trim()
+  return first ? `${first.toLocaleUpperCase()}${rest.join('')}` : ''
+}
+
 const dateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone,
   year: 'numeric',

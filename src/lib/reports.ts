@@ -1,74 +1,44 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { AppSettings, GarlandOrder } from '../types'
-import { formatDate, formatTime, monthLabel } from './format'
-import { getMonthlyReportData } from './reportData'
+import type { AppSettings, MonthlyReportOrder } from '../types'
+import { formatDate, formatDateTime, formatTime } from './format'
+import { getDateRangeReportData, getMonthlyReportData } from './reportData'
 
-export function downloadMonthlyReport(
-  orders: GarlandOrder[],
+function generateOrderReport(
+  reportData: ReturnType<typeof getMonthlyReportData>,
   settings: AppSettings,
-  selectedMonth: string,
+  filename: string,
+  totalRowLabel: string,
 ) {
-  const { orders: monthOrders, customerSummary, uniqueCustomers, quantityTotal, hasQuantity } =
-    getMonthlyReportData(orders, selectedMonth)
+  const { orders: reportOrders, customerSummary, quantityTotal, hasQuantity } = reportData
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const margin = 15
   const contentWidth = 180
+  const pageWidth = doc.internal.pageSize.getWidth()
   let cursorY = 18
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(18)
-  const businessLines = doc.splitTextToSize(settings.business_name || 'Garland Orders', contentWidth)
-  doc.text(businessLines, margin, cursorY)
-  cursorY += businessLines.length * 7
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  if (settings.business_address) {
-    const addressLines = doc.splitTextToSize(settings.business_address, contentWidth)
-    doc.text(addressLines, margin, cursorY)
-    cursorY += addressLines.length * 4.5
-  }
-  if (settings.business_phone) {
-    const phoneLines = doc.splitTextToSize(`Phone: ${settings.business_phone}`, contentWidth)
-    doc.text(phoneLines, margin, cursorY)
-    cursorY += phoneLines.length * 4.5
-  }
-  cursorY += 7
   const titleY = cursorY
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
   const titleLines = doc.splitTextToSize(settings.report_title || 'Monthly Garland Order Report', contentWidth)
-  doc.text(titleLines, margin, titleY)
+  doc.text(titleLines, pageWidth / 2, titleY, { align: 'center' })
   cursorY += titleLines.length * 6
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
-  doc.text(monthLabel(selectedMonth), margin, cursorY)
-  cursorY += 6
   doc.setFontSize(8)
-  doc.text(`Generated ${formatDate(new Date().toISOString())} · All times in IST (Asia/Kolkata)`, margin, cursorY)
+  cursorY += 2
+  doc.text(`Generated ${formatDateTime(new Date().toISOString())} IST`, pageWidth / 2, cursorY, { align: 'center' })
   cursorY += 10
 
-  const summary = [
-    `Total orders: ${monthOrders.length}`,
-    `Unique clients: ${uniqueCustomers}`,
-    ...(hasQuantity ? [`Total quantity: ${quantityTotal}`] : []),
-  ]
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
-  const summaryLines = doc.splitTextToSize(summary.join('     •     '), contentWidth)
-  doc.text(summaryLines, margin, cursorY)
-  cursorY += summaryLines.length * 4.5 + 6
-
   doc.setFontSize(11)
-  doc.text('Client-wise summary', margin, cursorY)
+  doc.text('Employee-name summary', margin, cursorY)
   autoTable(doc, {
     startY: cursorY + 3,
-    head: [['S.No', 'Client Name', 'Number of Orders']],
+    head: [['S.No', 'Employee Name', 'Number of Orders']],
     body: customerSummary.map(([name, count], index) => [String(index + 1), name, String(count)]),
     margin: { left: margin, right: margin },
-    styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
-    headStyles: { fillColor: [34, 73, 62], textColor: 255 },
-    alternateRowStyles: { fillColor: [246, 248, 247] },
+    styles: { font: 'helvetica', fontStyle: 'bold', fontSize: 9, textColor: [0, 0, 0], fillColor: [255, 242, 153], lineColor: [0, 0, 0], lineWidth: 0.35, cellPadding: 2.5, overflow: 'linebreak' },
+    headStyles: { fillColor: [34, 73, 62], textColor: 255, fontStyle: 'bold', lineColor: [0, 0, 0], lineWidth: 0.35 },
     columnStyles: { 0: { cellWidth: 17 }, 2: { cellWidth: 40 } },
     theme: 'grid',
   })
@@ -83,19 +53,24 @@ export function downloadMonthlyReport(
   doc.text('Detailed order register', margin, cursorY)
   autoTable(doc, {
     startY: cursorY + 3,
-    head: [['S.No', 'Date', 'Time', 'Client Name', 'Quantity']],
-    body: monthOrders.map((order, index) => [
-      String(index + 1),
-      formatDate(order.created_at),
-      formatTime(order.created_at),
-      order.customer_name,
-      order.quantity === null ? '—' : String(order.quantity),
-    ]),
+    head: [['S.No', 'Date', 'Time', 'Employee Name', 'Quantity']],
+    body: [
+      ...reportOrders.map((order, index) => [
+        String(index + 1),
+        formatDate(order.created_at),
+        formatTime(order.created_at),
+        order.customer_name,
+        order.quantity === null ? '—' : String(order.quantity),
+      ]),
+      [
+        { content: totalRowLabel, colSpan: 4, styles: { fontStyle: 'bold', halign: 'right', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.35 } },
+        { content: hasQuantity ? String(quantityTotal) : '—', styles: { fontStyle: 'bold', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.35 } },
+      ],
+    ],
     margin: { left: margin, right: margin, top: 16, bottom: 17 },
-    styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
-    headStyles: { fillColor: [34, 73, 62], textColor: 255 },
-    alternateRowStyles: { fillColor: [246, 248, 247] },
-    columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 28 }, 2: { cellWidth: 25 }, 4: { cellWidth: 22 } },
+    styles: { font: 'helvetica', fontStyle: 'bold', fontSize: 9, textColor: [0, 0, 0], fillColor: [255, 242, 153], lineColor: [0, 0, 0], lineWidth: 0.35, cellPadding: 2.5, overflow: 'linebreak' },
+    headStyles: { fillColor: [34, 73, 62], textColor: 255, fontStyle: 'bold', lineColor: [0, 0, 0], lineWidth: 0.35 },
+    columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 28 }, 2: { cellWidth: 25, halign: 'center' }, 4: { cellWidth: 22 } },
     theme: 'grid',
     rowPageBreak: 'avoid',
   })
@@ -109,6 +84,33 @@ export function downloadMonthlyReport(
     doc.text(`Page ${page} of ${pages}`, 195, 287, { align: 'right' })
   }
 
-  doc.save(`garland-report-${selectedMonth}.pdf`)
-  return monthOrders.length
+  doc.save(filename)
+  return reportOrders.length
+}
+
+export function downloadMonthlyReport(
+  orders: MonthlyReportOrder[],
+  settings: AppSettings,
+  selectedMonth: string,
+) {
+  return generateOrderReport(
+    getMonthlyReportData(orders, selectedMonth),
+    settings,
+    `garland-report-${selectedMonth}.pdf`,
+    'Total this month',
+  )
+}
+
+export function downloadDateRangeReport(
+  orders: MonthlyReportOrder[],
+  settings: AppSettings,
+  startDate: string,
+  endDate: string,
+) {
+  return generateOrderReport(
+    getDateRangeReportData(orders, startDate, endDate),
+    settings,
+    `garland-report-${startDate}-to-${endDate}.pdf`,
+    'Total this period',
+  )
 }

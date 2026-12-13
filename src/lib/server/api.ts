@@ -3,7 +3,15 @@ import bcrypt from 'bcryptjs'
 import { OAuth2Client } from 'google-auth-library'
 import { ObjectId, type Db } from 'mongodb'
 import { NextResponse, type NextRequest } from 'next/server'
-import { selectDataOwner } from './authorization'
+import {
+  canManageOrderData,
+  getLocalDateTimeForDate,
+  getLocalReportDateRange,
+  getMonthlyReportDateRange,
+  matchesConfiguredAdminCredentials,
+  resolveApiAccess,
+  selectDataOwner,
+} from './authorization'
 import {
   clearSessionCookie,
   createSession,
@@ -18,9 +26,9 @@ import {
   ValidationError,
   type AuthUser,
   type UserDocument,
-  type UserRole,
 } from './auth'
 import { getDatabase } from './db'
+import { capitalizeFirst, getLocalDateKey } from '../format'
 
 type CustomerDocument = {
   _id: ObjectId
@@ -104,7 +112,7 @@ function customerDto(document: CustomerDocument) {
   return {
     id: document._id.toHexString(),
     user_id: document.ownerId.toHexString(),
-    name: document.name,
+    name: capitalizeFirst(document.name),
     created_at: document.created_at.toISOString(),
   }
 }
@@ -124,7 +132,7 @@ function orderDto(document: OrderDocument) {
     id: document._id.toHexString(),
     user_id: document.ownerId.toHexString(),
     customer_id: document.customer_id.toHexString(),
-    customer_name: document.customer_name,
+    customer_name: capitalizeFirst(document.customer_name),
     employee_name: document.employee_name,
     quantity: document.quantity,
     notes: document.notes,
@@ -211,6 +219,46 @@ async function handleAuth(
     if (!body) return jsonError('Invalid request body.', 400)
     const email = getEmail(body.email)
     const password = getPassword(body.password)
+
+    const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+    const adminPassword = process.env.ADMIN_PASSWORD
+    if (Boolean(adminEmail) !== Boolean(adminPassword)) {
+      return jsonError('Admin sign-in is not fully configured on the server.', 503)
+    }
+    if (adminEmail && adminPassword && email === adminEmail) {
+      if (!matchesConfiguredAdminCredentials(email, password, adminEmail, adminPassword)) {
+        return jsonError('Email or password is incorrect.', 401)
+      }
+
+      let adminUser = await users.findOne({ normalizedEmail: email })
+      if (!adminUser) {
+        const newAdmin: UserDocument = {
+          _id: new ObjectId(),
+          email,
+          normalizedEmail: email,
+          role: 'admin',
+          createdAt: new Date(),
+        }
+        try {
+          await users.insertOne(newAdmin)
+          adminUser = newAdmin
+        } catch (error) {
+          if (!isDuplicateKey(error)) throw error
+          adminUser = await users.findOne({ normalizedEmail: email })
+        }
+      }
+      if (!adminUser) throw new Error('Could not initialize the configured administrator account.')
+
+      if ((adminUser.role ?? 'user') !== 'admin') {
+        await database.collection('sessions').deleteMany({ userId: adminUser._id })
+        await users.updateOne({ _id: adminUser._id }, { $set: { role: 'admin' } })
+      }
+      const authenticatedAdmin: UserDocument = { ...adminUser, role: 'admin' }
+      const response = NextResponse.json({ user: publicUser(authenticatedAdmin) })
+      await createSession(authenticatedAdmin, response)
+      return response
+    }
+
     const user = await users.findOne({ normalizedEmail: email })
     if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
       return jsonError('Email or password is incorrect.', 401)
@@ -323,50 +371,6 @@ async function handleAuth(
   return null
 }
 
-async function handleAdmin(
-  request: NextRequest,
-  path: string[],
-  user: AuthUser,
-  database: Db,
-): Promise<NextResponse | null> {
-  if (user.role !== 'admin') return jsonError('Administrator access is required.', 403)
-  const users = database.collection<UserDocument>('users')
-
-  if (path.length === 2 && path[1] === 'users' && request.method === 'GET') {
-    const accounts = await users.find({}, {
-      projection: { email: 1, role: 1, createdAt: 1 },
-    }).sort({ email: 1 }).toArray()
-    return NextResponse.json({
-      users: accounts.map((account) => ({
-        id: account._id.toHexString(),
-        email: account.email,
-        role: account.role ?? 'user',
-        created_at: account.createdAt.toISOString(),
-      })),
-    })
-  }
-
-  if (path.length === 4 && path[1] === 'users' && path[3] === 'role' && request.method === 'PATCH') {
-    const id = idFrom(path[2])
-    if (!id) return jsonError('Invalid record ID.', 400)
-    const body = await readBody(request)
-    if (!body || (body.role !== 'user' && body.role !== 'admin')) {
-      return jsonError('Choose a valid account role.', 400)
-    }
-    const account = await users.findOne({ _id: id })
-    if (!account) return jsonError('Account not found.', 404)
-    if ((account.role ?? 'user') === 'admin' && body.role === 'user') {
-      const adminCount = await users.countDocuments({ role: 'admin' })
-      if (adminCount <= 1) return jsonError('The last administrator cannot be demoted.', 409)
-    }
-    const role: UserRole = body.role
-    await users.updateOne({ _id: id }, { $set: { role } })
-    return NextResponse.json({ success: true })
-  }
-
-  return null
-}
-
 async function handleData(
   request: NextRequest,
   path: string[],
@@ -400,7 +404,7 @@ async function handleData(
   if (path.length === 1 && path[0] === 'customers' && method === 'POST') {
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
-    const name = requiredString(body.name, 'Client name', 160)
+    const name = capitalizeFirst(requiredString(body.name, 'Employee name', 160))
     const customer: CustomerDocument = {
       _id: new ObjectId(),
       ownerId,
@@ -412,7 +416,7 @@ async function handleData(
     try {
       await customers.insertOne(customer)
     } catch (error) {
-      if (isDuplicateKey(error)) return jsonError('A client with that name already exists.', 409)
+      if (isDuplicateKey(error)) return jsonError('This employee name is already saved.', 409)
       throw error
     }
     return NextResponse.json({ customer: customerDto(customer) }, { status: 201 })
@@ -423,16 +427,20 @@ async function handleData(
     if (!id) return jsonError('Invalid record ID.', 400)
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
-    const name = requiredString(body.name, 'Client name', 160)
+    const name = capitalizeFirst(requiredString(body.name, 'Employee name', 160))
     try {
       const result = await customers.updateOne(
         { _id: id, ownerId },
         { $set: { name, normalizedName: name.toLocaleLowerCase() } },
       )
-      if (!result.matchedCount) return jsonError('Client not found.', 404)
+      if (!result.matchedCount) return jsonError('Employee name not found.', 404)
+      await orders.updateMany(
+        { ownerId, customer_id: id },
+        { $set: { customer_name: name } },
+      )
       return NextResponse.json({ success: true })
     } catch (error) {
-      if (isDuplicateKey(error)) return jsonError('A client with that name already exists.', 409)
+      if (isDuplicateKey(error)) return jsonError('This employee name is already saved.', 409)
       throw error
     }
   }
@@ -442,8 +450,8 @@ async function handleData(
     if (!id) return jsonError('Invalid record ID.', 400)
     const result = await customers.deleteOne({ _id: id, ownerId, orderCount: 0 })
     if (!result.deletedCount) {
-      if (!await customers.findOne({ _id: id, ownerId })) return jsonError('Client not found.', 404)
-      return jsonError('This client has order history and cannot be deleted. Its records are preserved.', 409)
+      if (!await customers.findOne({ _id: id, ownerId })) return jsonError('Employee name not found.', 404)
+      return jsonError('This employee name has order history and cannot be deleted. Its records are preserved.', 409)
     }
     await employees.deleteMany({ ownerId, customer_id: id })
     return NextResponse.json({ success: true })
@@ -455,7 +463,7 @@ async function handleData(
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
     const name = requiredString(body.name, 'Employee name', 160)
-    if (!await customers.findOne({ _id: customerId, ownerId })) return jsonError('Client not found.', 404)
+    if (!await customers.findOne({ _id: customerId, ownerId })) return jsonError('Employee name not found.', 404)
     const employee: EmployeeDocument = {
       _id: new ObjectId(),
       ownerId,
@@ -467,7 +475,7 @@ async function handleData(
     try {
       await employees.insertOne(employee)
     } catch (error) {
-      if (isDuplicateKey(error)) return jsonError('That contact name is already saved for this client.', 409)
+      if (isDuplicateKey(error)) return jsonError('That contact name is already saved for this employee name.', 409)
       throw error
     }
     return NextResponse.json({ employee: employeeDto(employee) }, { status: 201 })
@@ -485,10 +493,15 @@ async function handleData(
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
     const customerId = typeof body.customer_id === 'string' ? idFrom(body.customer_id) : null
-    if (!customerId) return jsonError('Choose a valid client.', 400)
+    if (!customerId) return jsonError('Choose a valid employee name.', 400)
     const employeeName = typeof body.employee_name === 'string' ? body.employee_name.trim() : ''
     const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
     const quantity = body.quantity
+    const now = new Date()
+    const createdAt = body.order_date === undefined
+      ? now
+      : getLocalDateTimeForDate(typeof body.order_date === 'string' ? body.order_date : null, now)
+    if (!createdAt) return jsonError('Provide a valid order date in YYYY-MM-DD format.', 400)
     if (quantity !== null && quantity !== undefined && (!Number.isInteger(quantity) || Number(quantity) < 1)) {
       return jsonError('Quantity must be a whole number greater than zero.', 400)
     }
@@ -499,16 +512,16 @@ async function handleData(
       { $inc: { orderCount: 1 } },
       { returnDocument: 'before' },
     )
-    if (!customer) return jsonError('Client not found.', 404)
+    if (!customer) return jsonError('Employee name not found.', 404)
     const order: OrderDocument = {
       _id: new ObjectId(),
       ownerId,
       customer_id: customerId,
-      customer_name: customer.name,
+      customer_name: capitalizeFirst(customer.name),
       employee_name: employeeName || null,
       quantity: quantity === null || quantity === undefined ? null : Number(quantity),
       notes: notes || null,
-      created_at: new Date(),
+      created_at: createdAt,
     }
     try {
       await orders.insertOne(order)
@@ -519,13 +532,39 @@ async function handleData(
     return NextResponse.json({ order: orderDto(order) }, { status: 201 })
   }
 
+  if (path.length === 1 && path[0] === 'orders' && method === 'DELETE') {
+    const body = await readBody(request)
+    if (!body || !Array.isArray(body.order_ids) || body.order_ids.length === 0 || body.order_ids.length > 100) {
+      return jsonError('Choose between 1 and 100 orders to delete.', 400)
+    }
+
+    const ids: ObjectId[] = []
+    for (const value of body.order_ids) {
+      if (typeof value !== 'string') return jsonError('Invalid order ID.', 400)
+      const id = idFrom(value)
+      if (!id) return jsonError('Invalid order ID.', 400)
+      ids.push(id)
+    }
+
+    const uniqueIds = [...new Map(ids.map((id) => [id.toHexString(), id])).values()]
+    const deletedIds: string[] = []
+    for (const id of uniqueIds) {
+      const order = await orders.findOneAndDelete({ _id: id, ownerId })
+      if (!order) continue
+      await customers.updateOne({ _id: order.customer_id, ownerId }, { $inc: { orderCount: -1 } })
+      deletedIds.push(id.toHexString())
+    }
+
+    return NextResponse.json({ success: true, deletedIds })
+  }
+
   if (path.length === 2 && path[0] === 'orders' && method === 'PATCH') {
     const id = idFrom(path[1])
     if (!id) return jsonError('Invalid record ID.', 400)
     const body = await readBody(request)
     if (!body) return jsonError('Invalid request body.', 400)
     const customerId = typeof body.customer_id === 'string' ? idFrom(body.customer_id) : null
-    if (!customerId) return jsonError('Choose a valid client.', 400)
+    if (!customerId) return jsonError('Choose a valid employee name.', 400)
     const quantity = body.quantity
     if (quantity !== null && (!Number.isInteger(quantity) || Number(quantity) < 1)) {
       return jsonError('Quantity must be a whole number greater than zero.', 400)
@@ -544,7 +583,7 @@ async function handleData(
           { returnDocument: 'before' },
         )
       : await customers.findOne({ _id: customerId, ownerId })
-    if (!customer) return jsonError('Client not found.', 404)
+    if (!customer) return jsonError('Employee name not found.', 404)
     let result
     try {
       result = await orders.updateOne(
@@ -552,7 +591,7 @@ async function handleData(
         {
           $set: {
             customer_id: customerId,
-            customer_name: customer.name,
+            customer_name: capitalizeFirst(customer.name),
             employee_name: employeeName || null,
             quantity: quantity === null ? null : Number(quantity),
             notes: notes || null,
@@ -613,33 +652,126 @@ async function handleData(
 }
 
 export async function handleApiRequest(request: NextRequest, path: string[]) {
+  const access = resolveApiAccess(path, request.method)
+  if (access === 'not-found') return jsonError('API route not found.', 404)
+  if (access === 'method-not-allowed') return methodNotAllowed()
+
   try {
-    if (path.length === 1 && path[0] === 'config' && request.method === 'GET') {
-      return NextResponse.json({ googleEnabled: Boolean(getGoogleAuth()) })
+    if (access === 'daily-summary') {
+      const todayKey = getLocalDateKey(new Date())
+      const todayStart = new Date(`${todayKey}T00:00:00.000+05:30`)
+      const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000)
+      const monthRange = getMonthlyReportDateRange(todayKey.slice(0, 7))
+      if (!monthRange) throw new Error('Could not calculate the current report month.')
+
+      const database = await getDatabase()
+      const orders = database.collection<OrderDocument>('orders')
+      const [clients, todayOrders, monthQuantityResult, recentOrders] = await Promise.all([
+        database.collection<CustomerDocument>('customers')
+          .find()
+          .project<{ name: string }>({ _id: 0, name: 1 })
+          .sort({ name: 1 })
+          .toArray(),
+        orders.find({ created_at: { $gte: todayStart, $lt: tomorrowStart } }).project<{
+          _id: ObjectId
+          customer_name: string
+          quantity: number | null
+          created_at: Date
+        }>({
+          _id: 1,
+          customer_name: 1,
+          quantity: 1,
+          created_at: 1,
+        }).sort({ created_at: -1, _id: -1 }).toArray(),
+        orders.aggregate<{ _id: null; quantityTotal: number }>([
+          { $match: { created_at: { $gte: monthRange.start, $lt: monthRange.end } } },
+          { $group: { _id: null, quantityTotal: { $sum: { $ifNull: ['$quantity', 0] } } } },
+        ]).toArray(),
+        orders.find({ created_at: { $gte: monthRange.start, $lt: monthRange.end } }).project<{
+          _id: ObjectId
+          customer_name: string
+          quantity: number | null
+          created_at: Date
+        }>({
+          _id: 1,
+          customer_name: 1,
+          quantity: 1,
+          created_at: 1,
+        }).sort({ created_at: -1, _id: -1 }).toArray(),
+      ])
+      const todayQuantity = todayOrders.reduce((total, order) => total + (order.quantity ?? 0), 0)
+
+      return NextResponse.json({
+        clientCount: clients.length,
+        clientNames: [...new Set(clients.map((client) => capitalizeFirst(client.name)))],
+        todayQuantity,
+        todayOrders: todayOrders.map((order) => ({
+          id: order._id.toHexString(),
+          customer_name: capitalizeFirst(order.customer_name),
+          quantity: order.quantity,
+          created_at: order.created_at.toISOString(),
+        })),
+        monthQuantity: monthQuantityResult[0]?.quantityTotal ?? 0,
+        recentOrders: recentOrders.map((order) => ({
+          id: order._id.toHexString(),
+          customer_name: capitalizeFirst(order.customer_name),
+          quantity: order.quantity,
+          created_at: order.created_at.toISOString(),
+        })),
+      }, { headers: { 'Cache-Control': 'no-store' } })
     }
 
-    if (path.length === 1 && path[0] === 'health' && request.method === 'GET') {
-      await (await getDatabase()).command({ ping: 1 })
-      return NextResponse.json({ status: 'ok' })
+    if (access === 'monthly-report') {
+      const searchParams = request.nextUrl.searchParams
+      const monthValues = request.nextUrl.searchParams.getAll('month')
+      const startDateValues = searchParams.getAll('startDate')
+      const endDateValues = searchParams.getAll('endDate')
+      let range: { start: Date; end: Date } | null
+      if (monthValues.length === 1 && startDateValues.length === 0 && endDateValues.length === 0) {
+        range = getMonthlyReportDateRange(monthValues[0])
+        if (!range) return jsonError('Provide a valid report month in YYYY-MM format.', 400)
+      } else if (monthValues.length === 0 && startDateValues.length === 1 && endDateValues.length === 1) {
+        range = getLocalReportDateRange(startDateValues[0], endDateValues[0])
+        if (!range) return jsonError('Provide valid dates in YYYY-MM-DD format with the start date on or before the end date.', 400)
+      } else {
+        return jsonError('Provide either one report month or one start date and end date.', 400)
+      }
+
+      const orders = await (await getDatabase()).collection<OrderDocument>('orders')
+        .find({ created_at: { $gte: range.start, $lt: range.end } })
+        .project<{ _id: ObjectId; customer_name: string; quantity: number | null; created_at: Date }>({
+          _id: 1,
+          customer_name: 1,
+          quantity: 1,
+          created_at: 1,
+        })
+        .sort({ created_at: 1, _id: 1 })
+        .toArray()
+
+      return NextResponse.json({
+        orders: orders.map((order) => ({
+          id: order._id.toHexString(),
+          customer_name: capitalizeFirst(order.customer_name),
+          quantity: order.quantity,
+          created_at: order.created_at.toISOString(),
+        })),
+      }, { headers: { 'Cache-Control': 'no-store' } })
     }
 
     const database = await getDatabase()
-    if (path[0] === 'auth') {
+    if (access === 'admin-auth') {
       const response = await handleAuth(request, path, database)
       if (response) return response
     }
 
-    if (path[0] === 'admin') {
+    if (access === 'admin-data') {
       const user = await getAuthenticatedUser(request)
       if (!user) return jsonError('Sign in to continue.', 401)
-      const response = await handleAdmin(request, path, user, database)
+      if (!canManageOrderData(user.role)) return jsonError('Administrator access is required.', 403)
+      const response = await handleData(request, path, user, database)
       if (response) return response
     }
 
-    const user = await getAuthenticatedUser(request)
-    if (!user) return jsonError('Sign in to continue.', 401)
-    const response = await handleData(request, path, user, database)
-    if (response) return response
     return jsonError('API route not found.', 404)
   } catch (error) {
     if (error instanceof ValidationError) return jsonError(error.message, 400)

@@ -35,6 +35,7 @@ async function ensureIndexes(database: Db) {
     employees.createIndex({ ownerId: 1, customer_id: 1, normalizedName: 1 }, { unique: true }),
     orders.createIndex({ ownerId: 1, created_at: -1, _id: -1 }),
     orders.createIndex({ ownerId: 1, customer_id: 1 }),
+    orders.createIndex({ created_at: 1 }),
     settings.createIndex({ ownerId: 1 }, { unique: true }),
     authLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ])
