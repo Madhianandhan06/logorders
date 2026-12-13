@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, ChevronDown, Plus, Search, UserRound, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, Plus, Search, Trash2, UserRound, X } from 'lucide-react'
 import type { Customer, Employee } from '../types'
 import { getLocalDateKey } from '../lib/format'
 
@@ -12,6 +12,14 @@ type Props = {
   onAddEmployee: (customerId: string, name: string) => Promise<Employee | null>
   onCreateOrder: (customer: Customer, employeeName: string, quantity: string, notes: string, orderDate: string) => Promise<boolean>
   compact?: boolean
+}
+
+type DraftOrder = {
+  id: number
+  customer: Customer
+  employeeName: string
+  quantity: string
+  notes: string
 }
 
 export default function OrderComposer({
@@ -36,6 +44,11 @@ export default function OrderComposer({
   const [savingEmployee, setSavingEmployee] = useState(false)
   const [addingCustomer, setAddingCustomer] = useState(false)
   const [newCustomerName, setNewCustomerName] = useState('')
+  const [draftOrders, setDraftOrders] = useState<DraftOrder[]>([])
+  const [draftError, setDraftError] = useState('')
+  const [finalizingOrders, setFinalizingOrders] = useState(false)
+  const nextDraftId = useRef(0)
+  const finalizingOrdersRef = useRef(false)
   const customerAutocompleteRef = useRef<HTMLDivElement>(null)
   const employeeAutocompleteRef = useRef<HTMLDivElement>(null)
 
@@ -135,18 +148,53 @@ export default function OrderComposer({
     }
   }
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const addOrderToDraft = () => {
     if (!selectedCustomer) return
-    if (!await onCreateOrder(selectedCustomer, selectedEmployee, quantity, notes, orderDate)) return
+    const parsedQuantity = Number(quantity)
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
+      setDraftError('Enter a whole-number quantity greater than zero.')
+      return
+    }
+    setDraftError('')
+    setDraftOrders((current) => [...current, {
+      id: nextDraftId.current++,
+      customer: selectedCustomer,
+      employeeName: selectedEmployee,
+      quantity,
+      notes,
+    }])
     clearCustomer()
     setQuantity('1')
     setNotes('')
-    setOrderDate(getLocalDateKey(new Date()))
+  }
+
+  const finalizeOrders = async () => {
+    if (!draftOrders.length || finalizingOrdersRef.current) return
+    finalizingOrdersRef.current = true
+    setDraftError('')
+    setFinalizingOrders(true)
+    try {
+      for (const draft of draftOrders) {
+        const parsedQuantity = Number(draft.quantity)
+        if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
+          setDraftError(`Enter a whole-number quantity greater than zero for ${draft.customer.name}.`)
+          break
+        }
+        const saved = await onCreateOrder(draft.customer, draft.employeeName, draft.quantity, draft.notes, orderDate)
+        if (!saved) break
+        setDraftOrders((current) => current.filter((item) => item.id !== draft.id))
+      }
+    } finally {
+      finalizingOrdersRef.current = false
+      setFinalizingOrders(false)
+    }
   }
 
   return (
-    <form className={tw(`order-composer ${compact ? 'order-composer--compact' : ''} ${compact && selectedCustomer ? 'order-composer--with-contact' : ''}`)} onSubmit={submit}>
+    <form
+      className={tw(`order-composer ${compact ? 'order-composer--compact order-composer--with-contact' : ''}`)}
+      onSubmit={(event) => event.preventDefault()}
+    >
       <div className={tw("field-group")}>
         <div className={tw("field-label-row")}>
           <label htmlFor="order-customer">Employee name <span className={tw("required")}>*</span></label>
@@ -183,6 +231,7 @@ export default function OrderComposer({
               autoComplete="off"
               placeholder="Type to see saved employee name suggestions..."
               value={customerQuery}
+              disabled={finalizingOrders || submitting}
               onFocus={() => setCustomersOpen(true)}
               onChange={(event) => {
                 setCustomerQuery(event.target.value)
@@ -228,6 +277,7 @@ export default function OrderComposer({
               id="order-new-client"
               className={tw("text-input")}
               value={newCustomerName}
+              disabled={finalizingOrders || submitting}
               onChange={(event) => setNewCustomerName(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
@@ -256,6 +306,7 @@ export default function OrderComposer({
               autoComplete="off"
               placeholder="Search employee names..."
               value={employeeQuery || selectedEmployee}
+              disabled={finalizingOrders || submitting}
               onFocus={() => setEmployeesOpen(true)}
               onChange={(event) => {
                 setEmployeeQuery(event.target.value)
@@ -309,6 +360,8 @@ export default function OrderComposer({
             step="1"
             placeholder="e.g. 4"
             value={quantity}
+            required
+            disabled={finalizingOrders || submitting}
             onChange={(event) => setQuantity(event.target.value)}
           />
         </div>
@@ -320,6 +373,7 @@ export default function OrderComposer({
             maxLength={2000}
             placeholder="Any special details..."
             value={notes}
+            disabled={finalizingOrders || submitting}
             onChange={(event) => setNotes(event.target.value)}
           />
         </div>
@@ -333,16 +387,74 @@ export default function OrderComposer({
             className={tw("text-input")}
             type="date"
             value={orderDate}
+            disabled={finalizingOrders || submitting}
             onChange={(event) => setOrderDate(event.target.value)}
             required
           />
-          <span className={tw("field-hint")}>Defaults to today. Change it if this order belongs to another date.</span>
+          <span className={tw("field-hint")}>This date applies to every order in the list.</span>
         </div>
       )}
 
-      <button type="submit" className={tw("button button-primary button-large composer-submit")} disabled={!selectedCustomer || submitting}>
-        <Check size={18} /> {submitting ? 'Saving order…' : 'Confirm order'}
-      </button>
+      {draftError && <p className="order-draft-error" role="alert">{draftError}</p>}
+
+      {draftOrders.length > 0 && (
+        <div className="order-draft-list" aria-label="Orders ready to save">
+          <div className="order-draft-heading" aria-live="polite">
+            <strong>{draftOrders.length} {draftOrders.length === 1 ? 'order' : 'orders'} ready</strong>
+            <span>{orderDate}</span>
+          </div>
+          {draftOrders.map((draft) => (
+            <div className="order-draft-item" key={draft.id}>
+              <span className="order-draft-name" title={draft.customer.name}>{draft.customer.name}</span>
+              <label className="order-draft-quantity">
+                <span>Qty</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={draft.quantity}
+                  disabled={finalizingOrders || submitting}
+                  aria-label={`Quantity for ${draft.customer.name}`}
+                  onChange={(event) => {
+                    setDraftError('')
+                    setDraftOrders((current) => current.map((item) =>
+                      item.id === draft.id ? { ...item, quantity: event.target.value } : item,
+                    ))
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className={tw("icon-button icon-button--danger")}
+                aria-label={`Remove ${draft.customer.name} from order list`}
+                disabled={finalizingOrders || submitting}
+                onClick={() => setDraftOrders((current) => current.filter((item) => item.id !== draft.id))}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="order-draft-actions">
+        <button
+          type="button"
+          className={tw("button button-secondary button-large")}
+          onClick={addOrderToDraft}
+          disabled={!selectedCustomer || finalizingOrders || submitting}
+        >
+          <Plus size={18} /> Add to order list
+        </button>
+        <button
+          type="button"
+          className={tw("button button-primary button-large")}
+          onClick={() => void finalizeOrders()}
+          disabled={!draftOrders.length || finalizingOrders || submitting}
+        >
+          <Check size={18} /> {finalizingOrders || submitting ? 'Saving orders…' : `Save ${draftOrders.length || ''} ${draftOrders.length === 1 ? 'order' : 'orders'}`}
+        </button>
+      </div>
       {!compact && <p className={tw("timestamp-note")}>Order date and time are added automatically in India Standard Time.</p>}
     </form>
   )
