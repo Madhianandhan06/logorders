@@ -558,9 +558,35 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 
 .order-draft-fields {
   display: grid;
-  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: end;
   gap: 9px;
+}
+
+.order-batch-date {
+  display: grid;
+  width: min(100%, 320px);
+  min-width: 0;
+  gap: 5px;
+  color: var(--theme-muted);
+  font-size: 12px;
+}
+
+.order-batch-date > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.order-batch-date > input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 4px 7px;
+  border: 1px solid var(--theme-line);
+  border-radius: 7px;
+  color: var(--theme-ink);
+  background: var(--theme-input);
 }
 
 .order-draft-quantity {
@@ -604,31 +630,6 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   color: var(--theme-ink);
   background: var(--theme-input);
   text-align: center;
-}
-
-.order-draft-date {
-  display: grid;
-  min-width: 0;
-  gap: 5px;
-  color: var(--theme-muted);
-  font-size: 12px;
-}
-
-.order-draft-date > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.order-draft-date > input {
-  width: 100%;
-  min-width: 0;
-  height: 34px;
-  padding: 4px 6px;
-  border: 1px solid var(--theme-line);
-  border-radius: 7px;
-  color: var(--theme-ink);
-  background: var(--theme-input);
 }
 
 .order-draft-actions {
@@ -1879,12 +1880,11 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   }
 
   .admin-content-area .order-draft-fields {
-    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
 
-  .admin-content-area .order-draft-quantity,
-  .admin-content-area .order-draft-date {
+  .admin-content-area .order-draft-quantity {
     gap: 4px;
     font-size: 10px;
   }
@@ -1906,10 +1906,16 @@ button:disabled { cursor: not-allowed; opacity: .62; }
     font-size: 12px;
   }
 
-  .admin-content-area .order-draft-date > input {
-    height: 29px;
-    padding: 3px 4px;
-    font-size: 11px;
+  .admin-content-area .order-batch-date {
+    width: min(100%, 260px);
+    gap: 4px;
+    font-size: 10px;
+  }
+
+  .admin-content-area .order-batch-date > input {
+    height: 30px;
+    padding: 3px 5px;
+    font-size: 12px;
   }
 
   .admin-content-area .order-draft-actions > button {

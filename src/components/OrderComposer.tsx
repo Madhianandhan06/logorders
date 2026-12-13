@@ -18,7 +18,6 @@ type Props = {
 type DraftOrder = {
   customer: Customer
   quantity: string
-  orderDate: string
 }
 
 export default function OrderComposer({
@@ -33,6 +32,7 @@ export default function OrderComposer({
   const [savingCustomer, setSavingCustomer] = useState(false)
   const [newCustomerName, setNewCustomerName] = useState('')
   const [draftOrders, setDraftOrders] = useState<DraftOrder[]>([])
+  const [orderDate, setOrderDate] = useState(() => getLocalDateKey(new Date()))
   const [draftError, setDraftError] = useState('')
   const [finalizingOrders, setFinalizingOrders] = useState(false)
   const finalizingOrdersRef = useRef(false)
@@ -75,7 +75,6 @@ export default function OrderComposer({
       : [...current, {
         customer,
         quantity: '1',
-        orderDate: getLocalDateKey(new Date()),
       }])
   }
 
@@ -111,7 +110,6 @@ export default function OrderComposer({
     setFinalizingOrders(true)
     try {
       for (const draft of draftOrders) {
-        const orderDate = draft.orderDate || getLocalDateKey(new Date())
         const saved = await onCreateOrder(draft.customer, draft.quantity, orderDate)
         if (!saved) break
         setDraftOrders((current) => current.filter((item) => item.customer.id !== draft.customer.id))
@@ -150,6 +148,18 @@ export default function OrderComposer({
           )}
         </div>
       </div>
+
+      <label className="order-batch-date">
+        <span><CalendarDays size={14} aria-hidden="true" /> Order date for this batch</span>
+        <input
+          type="date"
+          value={orderDate}
+          disabled={locked}
+          required
+          aria-label="Order date for all orders in this batch"
+          onChange={(event) => setOrderDate(event.target.value || getLocalDateKey(new Date()))}
+        />
+      </label>
 
       {addingCustomer && (
         <div className={tw("composer-add-client-form")} id="order-add-client-form">
@@ -249,26 +259,12 @@ export default function OrderComposer({
                       </button>
                     </span>
                   </label>
-                  <label className="order-draft-date">
-                    <span><CalendarDays size={14} aria-hidden="true" /> Order date</span>
-                    <input
-                      type="date"
-                      value={draft.orderDate}
-                      disabled={locked}
-                      required
-                      aria-label={`Order date for ${draft.customer.name}`}
-                      onChange={(event) => updateDraft(draft.customer.id, (current) => ({
-                        ...current,
-                        orderDate: event.target.value || getLocalDateKey(new Date()),
-                      }))}
-                    />
-                  </label>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <p className="order-draft-empty">Choose names above, set each quantity and date, then confirm to save the batch.</p>
+          <p className="order-draft-empty">Choose names above, set the shared order date and each quantity, then confirm to save the batch.</p>
         )}
       </div>
 
