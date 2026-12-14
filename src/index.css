@@ -1246,11 +1246,18 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 }
 
 .report-only-main:not(.public-daily-main) .report-employee-summary-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+  align-items: stretch;
   gap: 8px;
+  overflow: visible;
+  padding: 2px;
 }
 
 .report-only-main:not(.public-daily-main) .report-summary-card--employee {
-  flex-basis: 108px;
+  flex: initial;
+  width: auto;
+  min-width: 0;
   min-height: 64px;
   gap: 4px;
   padding: 7px 9px;
@@ -1258,6 +1265,10 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 
 .report-only-main:not(.public-daily-main) .report-summary-card--employee > span {
   font-size: 11px;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .report-only-main:not(.public-daily-main) .report-summary-card--employee > strong {

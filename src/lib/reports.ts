@@ -1,8 +1,8 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { AppSettings, MonthlyReportOrder } from '../types'
-import { formatDate, formatDateTime, formatTime } from './format'
-import { getDateRangeReportData, getMonthlyReportData } from './reportData'
+import { formatDate, formatDateTime } from './format'
+import { getDateRangeReportData, getEmployeeReportTotals, getMonthlyReportData } from './reportData'
 
 function generateOrderReport(
   reportData: ReturnType<typeof getMonthlyReportData>,
@@ -10,7 +10,8 @@ function generateOrderReport(
   filename: string,
   totalRowLabel: string,
 ) {
-  const { orders: reportOrders, customerSummary, quantityTotal, hasQuantity } = reportData
+  const { orders: reportOrders, quantityTotal, hasQuantity } = reportData
+  const employeeTotals = getEmployeeReportTotals(reportOrders)
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const margin = 15
@@ -34,8 +35,12 @@ function generateOrderReport(
   doc.text('Employee-name summary', margin, cursorY)
   autoTable(doc, {
     startY: cursorY + 3,
-    head: [['S.No', 'Employee Name', 'Number of Orders']],
-    body: customerSummary.map(([name, count], index) => [String(index + 1), name, String(count)]),
+    head: [['S.No', 'Employee Name', 'Total Quantity']],
+    body: employeeTotals.map(({ employeeName, quantityTotal: employeeQuantity }, index) => [
+      String(index + 1),
+      employeeName,
+      employeeQuantity === null ? '—' : String(employeeQuantity),
+    ]),
     margin: { left: margin, right: margin },
     styles: { font: 'helvetica', fontStyle: 'bold', fontSize: 9, textColor: [0, 0, 0], fillColor: [255, 242, 153], lineColor: [0, 0, 0], lineWidth: 0.35, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [34, 73, 62], textColor: 255, fontStyle: 'bold', lineColor: [0, 0, 0], lineWidth: 0.35 },
@@ -53,24 +58,23 @@ function generateOrderReport(
   doc.text('Detailed order register', margin, cursorY)
   autoTable(doc, {
     startY: cursorY + 3,
-    head: [['S.No', 'Date', 'Time', 'Employee Name', 'Quantity']],
+    head: [['S.No', 'Date', 'Employee Name', 'Quantity']],
     body: [
       ...reportOrders.map((order, index) => [
         String(index + 1),
         formatDate(order.created_at),
-        formatTime(order.created_at),
         order.customer_name,
         order.quantity === null ? '—' : String(order.quantity),
       ]),
       [
-        { content: totalRowLabel, colSpan: 4, styles: { fontStyle: 'bold', halign: 'right', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.35 } },
+        { content: totalRowLabel, colSpan: 3, styles: { fontStyle: 'bold', halign: 'right', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.35 } },
         { content: hasQuantity ? String(quantityTotal) : '—', styles: { fontStyle: 'bold', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.35 } },
       ],
     ],
     margin: { left: margin, right: margin, top: 16, bottom: 17 },
     styles: { font: 'helvetica', fontStyle: 'bold', fontSize: 9, textColor: [0, 0, 0], fillColor: [255, 242, 153], lineColor: [0, 0, 0], lineWidth: 0.35, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [34, 73, 62], textColor: 255, fontStyle: 'bold', lineColor: [0, 0, 0], lineWidth: 0.35 },
-    columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 28 }, 2: { cellWidth: 25, halign: 'center' }, 4: { cellWidth: 22 } },
+    columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 28 }, 3: { cellWidth: 22 } },
     theme: 'grid',
     rowPageBreak: 'avoid',
   })

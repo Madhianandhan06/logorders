@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { MonthlyReportOrder } from '../types'
-import { getDateRangeReportData, getEmployeeReportTotals } from './reportData'
+import { getDateRangeReportData, getEmployeeReportTotals, getMonthlyReportData } from './reportData'
 
 const order = (id: string, created_at: string, quantity: number | null): MonthlyReportOrder => ({
   id,
@@ -35,4 +35,23 @@ test('employee totals aggregate filtered quantities and sort highest totals firs
     { employeeName: 'Wasim', orderCount: 1, quantityTotal: 5 },
     { employeeName: 'Suresh', orderCount: 2, quantityTotal: 2 },
   ])
+})
+
+test('employee summary quantities reconcile with the monthly register total', () => {
+  const orders = [
+    { ...order('suresh-1', '2024-02-28T18:30:00.000Z', 1), customer_name: 'Suresh' },
+    { ...order('suresh-2', '2024-02-28T18:31:00.000Z', 2), customer_name: 'Suresh' },
+    { ...order('dominic', '2024-02-28T18:32:00.000Z', 2), customer_name: 'Dominic' },
+    { ...order('wasim-1', '2024-02-28T18:33:00.000Z', 1), customer_name: 'Wasim' },
+    { ...order('wasim-2', '2024-02-28T18:34:00.000Z', null), customer_name: 'Wasim' },
+  ]
+  const report = getMonthlyReportData(orders, '2024-02')
+  const employeeTotals = getEmployeeReportTotals(report.orders)
+
+  assert.deepEqual(employeeTotals.map(({ employeeName, quantityTotal }) => [employeeName, quantityTotal]), [
+    ['Suresh', 3],
+    ['Dominic', 2],
+    ['Wasim', 1],
+  ])
+  assert.equal(employeeTotals.reduce((total, employee) => total + (employee.quantityTotal ?? 0), 0), report.quantityTotal)
 })

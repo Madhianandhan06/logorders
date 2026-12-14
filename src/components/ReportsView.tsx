@@ -240,7 +240,7 @@ export default function ReportsView({ canDownloadPdf = false }: Props) {
       <div className={tw("page-heading")}>
         <div><p className={tw("eyebrow")}>PRINT-READY REGISTER</p><h1>Monthly reports</h1><p className={tw("page-description")}>{canDownloadPdf ? 'Create a PDF for the current month, another month, or a custom date range.' : 'View orders for the current month, another month, or a custom date range.'}</p></div>
       </div>
-      <div className="report-summary-rail report-employee-summary-rail" role="region" aria-label={`Employee totals for ${reportPeriodLabel}`} tabIndex={0}>
+      <div className="report-summary-rail report-employee-summary-rail" role="region" aria-label={`Employee totals for ${reportPeriodLabel}`}>
         {loading ? (
           [0, 1, 2].map((item) => (
             <div className="report-summary-card report-summary-card--employee report-summary-card--loading" key={item} aria-hidden="true">

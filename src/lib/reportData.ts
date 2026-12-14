@@ -31,17 +31,11 @@ export function getEmployeeReportTotals(orders: MonthlyReportOrder[]): EmployeeR
 function summarizeOrders(orders: MonthlyReportOrder[]) {
   const reportOrders = orders
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-  const customerCounts = new Map<string, number>()
-
-  for (const order of reportOrders) {
-    customerCounts.set(order.customer_name, (customerCounts.get(order.customer_name) ?? 0) + 1)
-  }
+  const uniqueCustomers = new Set(reportOrders.map((order) => order.customer_name))
 
   return {
     orders: reportOrders,
-    customerSummary: [...customerCounts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
-    uniqueCustomers: customerCounts.size,
+    uniqueCustomers: uniqueCustomers.size,
     quantityTotal: reportOrders.reduce((sum, order) => sum + (order.quantity ?? 0), 0),
     hasQuantity: reportOrders.some((order) => order.quantity !== null),
   }
